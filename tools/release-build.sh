@@ -37,10 +37,10 @@ elif [ "$(git rev-parse "$tag^{commit}")" != "$(git rev-parse HEAD)" ]; then
 	exit 1
 fi
 
-# Run GoReleaser on the Go that is required (tools/go.mod).
+# Run GoReleaser on the Go that is required (tools/go.mod, or go.mod if that needs newer).
 tools_go=$(sed -n 's/^toolchain //p' tools/go.mod)
 [ -n "$tools_go" ] || tools_go=go$(sed -n 's/^go //p' tools/go.mod)
-GOTOOLCHAIN=$tools_go GORELEASER_CURRENT_TAG=$tag go tool -modfile=tools/go.mod goreleaser release --snapshot --clean >&2
+GOTOOLCHAIN=$tools_go+auto GORELEASER_CURRENT_TAG=$tag go tool -modfile=tools/go.mod goreleaser release --snapshot --clean >&2
 
 rm -rf "$out"
 mkdir -p "$out"
