@@ -37,7 +37,14 @@ elif [ "$(git rev-parse "$tag^{commit}")" != "$(git rev-parse HEAD)" ]; then
 	exit 1
 fi
 
-GORELEASER_CURRENT_TAG=$tag go tool -modfile=tools/go.mod goreleaser release --snapshot --clean >&2
+# Run GoReleaser on the Go that tools/go.mod asks for (its toolchain line, else its go line):
+# after a GoReleaser bump that can be newer than go.mod's, and neither the installed Go
+# (actions/setup-go sets GOTOOLCHAIN=local) nor GOTOOLCHAIN=auto (which only reads the main
+# go.mod, not -modfile) would switch to it. This only picks the Go that runs GoReleaser; the
+# binaries are compiled with the toolchain pinned in .goreleaser.yaml, so the output is unchanged.
+tools_go=$(sed -n 's/^toolchain //p' tools/go.mod)
+[ -n "$tools_go" ] || tools_go=go$(sed -n 's/^go //p' tools/go.mod)
+GOTOOLCHAIN=$tools_go GORELEASER_CURRENT_TAG=$tag go tool -modfile=tools/go.mod goreleaser release --snapshot --clean >&2
 
 rm -rf "$out"
 mkdir -p "$out"
