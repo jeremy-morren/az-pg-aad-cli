@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/Azure/azure-sdk-for-go/sdk/azcore"
+	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 
 	"github.com/jeremy-morren/az-pg-aad-cli/internal/pg"
 	"github.com/jeremy-morren/az-pg-aad-cli/internal/pg/recorder"
@@ -232,4 +234,25 @@ func TestPlanApply(t *testing.T) {
 			t.Fatalf("prune drop: unexpected %s in\n%s", s, got)
 		}
 	}
+}
+
+func TestListFlagHelp(t *testing.T) {
+	for in, want := range map[string]string{"name prefix": "name prefixes", "role name": "role names", "privilege": "privileges", "Microsoft Entra object ID": "Microsoft Entra object IDs"} {
+		if got := pluralize(in); got != want {
+			t.Errorf("pluralize(%q) = %q, want %q", in, got, want)
+		}
+	}
+	// Every plural list flag's help starts "<noun>s as a JSON array" (no note glued to a plural).
+	var walk func(c *cobra.Command)
+	walk = func(c *cobra.Command) {
+		c.LocalFlags().VisitAll(func(f *pflag.Flag) {
+			if i := strings.Index(f.Usage, " as a JSON array of strings"); i > 0 && strings.ContainsAny(f.Usage[:i], "();:") {
+				t.Errorf("%s --%s: %q", c.CommandPath(), f.Name, f.Usage)
+			}
+		})
+		for _, sub := range c.Commands() {
+			walk(sub)
+		}
+	}
+	walk(New("test").rootCommand())
 }

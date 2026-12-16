@@ -448,7 +448,7 @@ unless --include-builtin.
 ` + docsSeeAlso,
 		Args: cobra.NoArgs,
 	}
-	exclude := a.addList(list, "exclude-name", "exclude-names", "principal name to leave out", false)
+	exclude := a.addList(list, "exclude-name", "exclude-names", "principal name", "left out of the list", false)
 	var includeBuiltin bool
 	list.Flags().BoolVar(&includeBuiltin, "include-builtin", false, "include built-in principals (names starting with "+builtinPrefix+")")
 	list.Flags().BoolVar(&excludeSelf, "exclude-self", false, "leave out the logged-in user")

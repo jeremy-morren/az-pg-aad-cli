@@ -18,10 +18,15 @@ type listFlag struct {
 	many             string
 }
 
-func (a *App) addList(cmd *cobra.Command, singular, plural, what string, required bool) *listFlag {
+// addList adds the pair. noun names one value (pluralized for the plural flag's help);
+// note, if not empty, is appended to both flags' help.
+func (a *App) addList(cmd *cobra.Command, singular, plural, noun, note string, required bool) *listFlag {
 	l := &listFlag{singular: singular, plural: plural}
-	cmd.Flags().StringVar(&l.one, singular, "", "one "+what+" (taken literally)")
-	cmd.Flags().StringVar(&l.many, plural, "", what+"s as a JSON array of strings, or @file / @- to read the array from a file / stdin")
+	if note != "" {
+		note = "; " + note
+	}
+	cmd.Flags().StringVar(&l.one, singular, "", "one "+noun+" (taken literally)"+note)
+	cmd.Flags().StringVar(&l.many, plural, "", pluralize(noun)+" as a JSON array of strings, or @file / @- to read the array from a file / stdin"+note)
 	cmd.MarkFlagsMutuallyExclusive(singular, plural)
 	if required {
 		cmd.MarkFlagsOneRequired(singular, plural)
@@ -82,4 +87,14 @@ func dedupe(vals []string) []string {
 		}
 	}
 	return out
+}
+
+// pluralize handles the nouns used in flag help: "prefix" -> "prefixes", "name" -> "names".
+func pluralize(noun string) string {
+	for _, end := range []string{"s", "x", "z", "ch", "sh"} {
+		if strings.HasSuffix(noun, end) {
+			return noun + "es"
+		}
+	}
+	return noun + "s"
 }

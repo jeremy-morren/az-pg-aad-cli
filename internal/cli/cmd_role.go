@@ -444,8 +444,8 @@ A role that still owns objects or holds privileges can't be dropped; see
 ` + docsSeeAlso,
 		Args: cobra.NoArgs,
 	}
-	names := a.addList(cmd, "name", "names", "role name", false)
-	oids := a.addList(cmd, "oid", "oids", "Microsoft Entra object ID", false)
+	names := a.addList(cmd, "name", "names", "role name", "", false)
+	oids := a.addList(cmd, "oid", "oids", "Microsoft Entra object ID", "", false)
 	cmd.MarkFlagsOneRequired("name", "names", "oid", "oids")
 	cmd.MarkFlagsMutuallyExclusive("name", "oid")
 	cmd.MarkFlagsMutuallyExclusive("names", "oids")
@@ -531,8 +531,8 @@ func (a *App) roleGrantCommand(grant bool) *cobra.Command {
 		Short: strings.ToUpper(use[:1]) + use[1:] + " role membership (e.g. pg_read_all_data)",
 		Args:  cobra.NoArgs,
 	}
-	members := a.addList(cmd, "name", "names", "member role name", true)
-	roles := a.addList(cmd, "role", "roles", "role to "+use, true)
+	members := a.addList(cmd, "name", "names", "member role name", "", true)
+	roles := a.addList(cmd, "role", "roles", "role", "the roles to "+use, true)
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "print the SQL without running it")
 	var ifExists bool
 	if !grant {
@@ -587,7 +587,7 @@ Table privileges and default privileges aren't included: see 'table revoke' and
 'default-privileges revoke'.`,
 		Args: cobra.NoArgs,
 	}
-	names := a.addList(cmd, "name", "names", "role name", true)
+	names := a.addList(cmd, "name", "names", "role name", "", true)
 	var ifExists bool
 	cmd.Flags().StringVar(&database, "database", "", "database (required)")
 	cmd.Flags().BoolVar(&yes, "yes", false, "don't ask for confirmation")

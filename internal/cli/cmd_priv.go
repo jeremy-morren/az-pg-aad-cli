@@ -30,10 +30,10 @@ type privCmd struct {
 
 func (a *App) newPrivCmd(cmd *cobra.Command, allowed []string, withSchemas, grant bool) *privCmd {
 	p := &privCmd{}
-	p.names = a.addList(cmd, "name", "names", "grantee role name (PUBLIC: every role)", true)
-	p.privs = a.addList(cmd, "privilege", "privileges", "privilege ("+strings.Join(allowed, ", ")+")", true)
+	p.names = a.addList(cmd, "name", "names", "grantee role name", "PUBLIC means every role", true)
+	p.privs = a.addList(cmd, "privilege", "privileges", "privilege", "one of "+strings.Join(allowed, ", "), true)
 	if withSchemas {
-		p.schemas = a.addList(cmd, "schema", "schemas", "schema (default: every non-system schema)", false)
+		p.schemas = a.addList(cmd, "schema", "schemas", "schema", "default: every non-system schema", false)
 	}
 	cmd.Flags().StringVar(&p.database, "database", "", "database (required)")
 	cmd.Flags().BoolVar(&p.dryRun, "dry-run", false, "print the SQL without running it")
@@ -177,7 +177,7 @@ func (a *App) tableGrantCommand(grant bool) *cobra.Command {
 		Args:  cobra.NoArgs,
 	}
 	p := a.newPrivCmd(cmd, tablePrivileges, true, grant)
-	tables := a.addList(cmd, "table", "tables", "table name (looked up in the selected schemas)", false)
+	tables := a.addList(cmd, "table", "tables", "table name", "looked up in the selected schemas", false)
 	cmd.RunE = func(cmd *cobra.Command, _ []string) error {
 		ctx := cmd.Context()
 		names, privs, err := a.privValues(cmd, p, tablePrivileges)
@@ -264,7 +264,7 @@ objects (e.g. the application's role) with --for-role.`,
 	}
 	all := append(append([]string{}, tablePrivileges...), "USAGE", "EXECUTE")
 	p := a.newPrivCmd(cmd, all, true, grant)
-	forRoles := a.addList(cmd, "for-role", "for-roles", "role whose future objects are affected", false)
+	forRoles := a.addList(cmd, "for-role", "for-roles", "role", "the roles whose future objects are affected", false)
 	cmd.Flags().StringVar(&on, "on", "tables", "object type: tables, sequences or functions")
 	cmd.RunE = func(cmd *cobra.Command, _ []string) error {
 		ctx := cmd.Context()
@@ -316,7 +316,7 @@ func (a *App) privilegesCommand() *cobra.Command {
 		Short: "Effective privileges per role (database, schema, table or default privileges)",
 		Args:  cobra.NoArgs,
 	}
-	names := a.addList(list, "name", "names", "role name (default: all non-system roles and PUBLIC)", false)
+	names := a.addList(list, "name", "names", "role name", "default: every non-system role and PUBLIC", false)
 	list.Flags().StringVar(&database, "database", "", "database (default: the token file's database)")
 	list.Flags().StringVar(&level, "level", "db", "db, schema, table or default")
 	list.RunE = func(cmd *cobra.Command, _ []string) error {
