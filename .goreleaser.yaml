@@ -25,7 +25,7 @@ builds:
       # Exactly this Go release, whatever Go runs GoReleaser (keep in step with the go
       # line in go.mod). The go.mod line is only a minimum, so without this a newer
       # local Go would produce different bytes.
-      - GOTOOLCHAIN=go1.27.3
+      - GOTOOLCHAIN=go1.27.5
     goos: [linux, darwin, windows]
     goarch: [amd64, arm64]
     goamd64: [v1]
