@@ -249,3 +249,62 @@ func TestServerRoleOrderIsKept(t *testing.T) {
 		t.Fatalf("todo %d roles %v", len(todo), roles)
 	}
 }
+
+// Azure-managed schemas (pgbouncer, when the built-in PgBouncer is enabled, owned by
+// azuresu) aren't part of "*" or of what --prune revokes; naming one still targets it.
+func TestAzureManagedSchemasAreLeftOut(t *testing.T) {
+	spec, err := parseApplySpec([]byte(`{"principals":[
+		{"name":"mig","oid":"` + testOID + `","type":"service","databases":{"postgres":{"schemas":{"*":["CREATE"]}}}},
+		{"name":"pool","oid":"` + testOID + `","type":"service","databases":{"postgres":{"schemas":{"pgbouncer":["USAGE"]}}}}],
+		"databases":{"postgres":{"owner":"mig"}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	str := func(s string) *string { return &s }
+	dst := &dbState{
+		owner:   "admin",
+		schemas: []namedOwner{{"pgbouncer", "azuresu"}, {"public", "azure_pg_admin"}, {"app", "admin"}},
+		schemaGrants: map[string]map[string][]string{
+			"mig":  {"pgbouncer": {"USAGE"}},
+			"gone": {"pgbouncer": {"USAGE"}, "app": {"USAGE"}},
+		},
+		objectGrants: []objectGrant{{Role: "gone", Schema: "pgbouncer", Kind: "routines"}},
+		objects: []ownedObject{
+			{Type: "schema", Schema: str("pgbouncer"), Name: "pgbouncer", Owner: "azuresu"},
+			{Type: "function", Schema: str("pgbouncer"), Name: "get_auth", Args: str("text"), Owner: "azuresu"},
+			{Type: "schema", Schema: str("app"), Name: "app", Owner: "admin"},
+		},
+	}
+	changes, _, err := planDatabase(spec, "postgres", dst, true, []string{"gone"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var lines []string
+	for _, c := range changes {
+		lines = append(lines, c.SQL)
+	}
+	got := strings.Join(lines, "\n")
+	want := `ALTER SCHEMA "app" OWNER TO "mig"
+GRANT CREATE ON SCHEMA "public" TO "mig"
+GRANT USAGE ON SCHEMA "pgbouncer" TO "pool"
+REVOKE ALL ON SCHEMA "app" FROM "gone"`
+	if got != want {
+		t.Fatalf("got:\n%s\nwant:\n%s", got, want)
+	}
+
+	// The commands' default "every non-system schema" leaves pgbouncer out too.
+	entries := []recorder.Entry{
+		{DB: "postgres", Op: "connect"},
+		{DB: "postgres", Op: "query", SQL: sqlSchemas, Args: json.RawMessage(`[false]`),
+			Result: json.RawMessage(`{"columns":["name","owner"],"rows":[["app","me"],["pgbouncer","azuresu"],["public","azure_pg_admin"]]}`)},
+		{DB: "postgres", Op: "query", SQL: sqlSchemas, Args: json.RawMessage(`[true]`),
+			Result: json.RawMessage(`{"columns":["name","owner"],"rows":[["app","me"],["pgbouncer","azuresu"],["public","azure_pg_admin"]]}`)},
+		{DB: "postgres", Op: "query", SQL: sqlMembership, Args: json.RawMessage(`[["me"]]`),
+			Result: json.RawMessage(`{"columns":["role","member"],"rows":[["me",true]]}`)},
+	}
+	code, out, errs := runReplay(t, entries, "schema", "grant", "--name", "x", "--privilege", "USAGE", "--database", "postgres",
+		"--dry-run", "--output", "jsonc", "--query", "statements")
+	if want := `["GRANT USAGE ON SCHEMA \"app\" TO \"x\"","GRANT USAGE ON SCHEMA \"public\" TO \"x\""]` + "\n"; code != ExitOK || out != want {
+		t.Fatalf("exit %d out %q err %s", code, out, errs)
+	}
+}

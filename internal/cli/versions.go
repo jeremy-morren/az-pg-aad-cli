@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/jeremy-morren/az-pg-aad-cli/internal/pg"
 )
@@ -57,4 +58,25 @@ func (a *App) publicSchemaWarning(ctx context.Context, database string, schemas 
 		return err
 	}
 	return a.warnPublicSchemaCreate(s.ServerVersion(), database)
+}
+
+// azureManagedSchema reports a schema that Azure creates and manages, which an Azure
+// administrator can't grant or revoke on: pgbouncer (created in the postgres database when
+// the built-in PgBouncer is enabled, owned by azuresu), and any schema owned by an azure*
+// role other than azure_pg_admin (whose members are the administrators). "Every non-system
+// schema" (the default of the schema, table and default-privileges commands, revoke-all,
+// and "*" in an apply spec) leaves them out; naming one explicitly still targets it.
+func azureManagedSchema(s namedOwner) bool {
+	return s.Name == "pgbouncer" || (strings.HasPrefix(s.Owner, "azure") && s.Owner != "azure_pg_admin")
+}
+
+// withoutAzureManaged returns schemas without the Azure-managed ones.
+func withoutAzureManaged(schemas []namedOwner) []namedOwner {
+	out := make([]namedOwner, 0, len(schemas))
+	for _, s := range schemas {
+		if !azureManagedSchema(s) {
+			out = append(out, s)
+		}
+	}
+	return out
 }

@@ -649,6 +649,7 @@ Revoking needs the logged-in user to own the database and schemas or act as thei
 		if err != nil {
 			return err
 		}
+		schemas = withoutAzureManaged(schemas)
 		stmts := []string{fmt.Sprintf("REVOKE ALL PRIVILEGES ON DATABASE %s FROM %s", pg.Ident(database), pg.Grantees(n))}
 		for _, s := range schemas {
 			stmts = append(stmts, fmt.Sprintf("REVOKE ALL ON SCHEMA %s FROM %s", pg.Ident(s.Name), pg.Grantees(n)))

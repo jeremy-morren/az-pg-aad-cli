@@ -33,7 +33,7 @@ func (a *App) newPrivCmd(cmd *cobra.Command, allowed []string, withSchemas, gran
 	p.names = a.addList(cmd, "name", "names", "grantee role name", "PUBLIC means every role", true)
 	p.privs = a.addList(cmd, "privilege", "privileges", "privilege", "one of "+strings.Join(allowed, ", "), true)
 	if withSchemas {
-		p.schemas = a.addList(cmd, "schema", "schemas", "schema", "default: every non-system schema", false)
+		p.schemas = a.addList(cmd, "schema", "schemas", "schema", "default: every non-system schema except Azure-managed ones such as pgbouncer", false)
 	}
 	cmd.Flags().StringVar(&p.database, "database", "", "database (required)")
 	cmd.Flags().BoolVar(&p.dryRun, "dry-run", false, "print the SQL without running it")
@@ -66,7 +66,8 @@ func (a *App) privValues(cmd *cobra.Command, p *privCmd, allowed []string) (name
 	return names, privs, nil
 }
 
-// targetSchemas returns --schema/--schemas (checked to exist) or every non-system schema.
+// targetSchemas returns --schema/--schemas (checked to exist) or every non-system schema
+// that isn't Azure-managed (see azureManagedSchema).
 func (a *App) targetSchemas(ctx context.Context, cmd *cobra.Command, p *privCmd) ([]string, error) {
 	requested, given, err := a.listValues(cmd, p.schemas)
 	if err != nil {
@@ -77,6 +78,7 @@ func (a *App) targetSchemas(ctx context.Context, cmd *cobra.Command, p *privCmd)
 		if err != nil {
 			return nil, err
 		}
+		all = withoutAzureManaged(all)
 		out := make([]string, len(all))
 		for i, s := range all {
 			out[i] = s.Name

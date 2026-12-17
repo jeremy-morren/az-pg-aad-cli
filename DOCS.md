@@ -183,6 +183,8 @@ Other permissions:
 | `role grant`/`revoke`, `apply` roles, `role revoke-all --memberships` | `ADMIN OPTION` on the granted roles (on 16+ `CREATEROLE` alone isn't enough; Azure administrators have it on predefined roles such as `pg_read_all_data`) |
 | `owner reassign`, `apply` owners | membership of the old and new owners (joined temporarily, see above) |
 
+**Azure-managed schemas** are left out of "every non-system schema" (the default of the `schema`, `table` and `default-privileges` commands and `role revoke-all`, and `"*"` and `--prune` in `apply`): the `pgbouncer` schema that enabling the built-in PgBouncer creates in the `postgres` database (owned by `azuresu`), and any schema owned by an `azure*` role other than `azure_pg_admin`. An administrator can't grant or revoke on them. Naming one explicitly (`--schema pgbouncer`, or `"pgbouncer"` in a spec) still targets it. `schema list` and `db list --with-schemas` still list them.
+
 Version differences azpgaad warns about:
 
 - **Before PostgreSQL 15** every role (`PUBLIC`) can create objects in schema `public`, so revoking `CREATE` on it from one role doesn't stop it; `schema revoke` and `role revoke-all` warn and suggest `schema revoke --name PUBLIC --privilege CREATE --schema public`. From 15, `public` is owned by `pg_database_owner` (the database's owner), which azpgaad resolves when it needs the owner.
@@ -214,7 +216,7 @@ Version differences azpgaad warns about:
 
 - **principals**: `name`, `oid` and `type` (`user`, `group` or `service`) are required; `admin` and `mfa` default to false; `roles` are role memberships.
 - **databases** per principal: an array is the database privileges (`CONNECT`, `CREATE`, `TEMPORARY` or `ALL`). The object form has `privileges`, and optionally:
-  - `schemas`: a schema name, or `"*"` for every non-system schema (at the time of the run), to `USAGE`, `CREATE` or `ALL`. Named schemas must exist. Schemas the principal owns are skipped.
+  - `schemas`: a schema name, or `"*"` for every non-system schema (at the time of the run), to `USAGE`, `CREATE` or `ALL`. Named schemas must exist. Schemas the principal owns are skipped, and so are [Azure-managed schemas](#permissions-and-postgresql-versions) unless named.
   - `defaultPrivileges`: what the principal gets on objects that the `forRoles` (required) create later: `on` is `tables`, `sequences` or `functions`, `privileges` as for `default-privileges grant`, and optional `schemas` (without it, every schema, including ones created later). Name the identity that runs migrations, not the administrator.
   - Leaving `schemas` or `defaultPrivileges` out leaves them alone; `{}` or `[]` means "none" (so `--prune` revokes them).
 - **databases** at the top: `owner` makes that role the owner of the database and everything in its non-system schemas (as `owner reassign`), before privileges are granted there.

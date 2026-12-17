@@ -128,7 +128,8 @@ principals: name, oid and type are required; the rest default to false/none.
     object form has "privileges" (the same), and optionally:
     schemas: schema name, or "*" for every non-system schema, to USAGE, CREATE or ALL.
       Named schemas must exist. Schemas the principal owns are skipped (owners have every
-      privilege).
+      privilege), and so are Azure-managed ones (pgbouncer, or owned by an azure* role
+      other than azure_pg_admin) unless named: --prune leaves those alone too.
     defaultPrivileges: what the principal gets on objects that the forRoles create later
       (ALTER DEFAULT PRIVILEGES FOR ROLE …): "on" tables, sequences or functions,
       "privileges" (as for 'default-privileges grant'), "forRoles" (required), and
@@ -996,11 +997,18 @@ func planDatabase(spec *applySpec, db string, dst *dbState, prune bool, unlisted
 			need = append(need, r)
 		}
 	}
+	// allSchemas is what "*" means: every non-system schema except the Azure-managed ones,
+	// which apply never grants or revokes on unless the spec names them.
 	schemaOwner := map[string]string{}
+	managed := map[string]bool{}
 	var allSchemas []string
 	for _, s := range dst.schemas {
 		schemaOwner[s.Name] = s.Owner
-		allSchemas = append(allSchemas, s.Name)
+		if azureManagedSchema(s) {
+			managed[s.Name] = true
+		} else {
+			allSchemas = append(allSchemas, s.Name)
+		}
 	}
 	newOwner := ""
 	if d := spec.Databases[db]; d != nil {
@@ -1068,6 +1076,9 @@ func planDatabase(spec *applySpec, db string, dst *dbState, prune bool, unlisted
 			}
 			if prune {
 				for _, s := range sortedKeys(cur) {
+					if managed[s] && want[s] == nil {
+						continue // not named in the spec: left alone
+					}
 					if extra := ordered(minus(cur[s], want[s]), allSchemaPrivileges); len(extra) > 0 {
 						remove = append(remove, stmtChange("-", p, strings.Join(extra, ", ")+" on schema "+s,
 							fmt.Sprintf("REVOKE %s ON SCHEMA %s FROM %s", strings.Join(extra, ", "), pg.Ident(s), pg.Ident(p))))
@@ -1136,11 +1147,14 @@ func planDatabase(spec *applySpec, db string, dst *dbState, prune bool, unlisted
 		}
 		for _, r := range unlisted {
 			for _, s := range sortedKeys(dst.schemaGrants[r]) {
+				if managed[s] {
+					continue
+				}
 				add(stmtChange("-", r, "all on schema "+s, fmt.Sprintf("REVOKE ALL ON SCHEMA %s FROM %s", pg.Ident(s), pg.Ident(r))))
 				needSchema(s)
 			}
 			for _, g := range dst.objectGrants {
-				if g.Role != r {
+				if g.Role != r || managed[g.Schema] {
 					continue
 				}
 				add(stmtChange("-", r, "all on "+g.Kind+" in schema "+g.Schema,
