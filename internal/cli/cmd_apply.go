@@ -138,6 +138,10 @@ principals: name, oid and type are required; the rest default to false/none.
     {} or [] means none (so --prune revokes them).
 databases: "owner" makes that role the owner of the database and everything in its
   non-system schemas (as 'owner reassign'), before any privileges are granted there.
+  Objects owned by azure* roles (Azure-managed) keep their owner: a database an azure*
+  role owns (e.g. postgres) isn't transferred, which apply says, so the new owner gets
+  the database privileges the spec lists for it there. A database that is transferred
+  needs none: its explicit privileges are left alone.
 
 The spec is normalized: privilege names are case-insensitive, TEMP means TEMPORARY, ALL
 PRIVILEGES means ALL, ALL expands to every privilege of its kind, and duplicate privileges
@@ -718,6 +722,12 @@ func stmtChange(op, who, what, sql string) applyChange {
 // planApply works out the changes to principals, memberships and database privileges.
 func (a *App) planApply(spec *applySpec, st *applyState, prune, onConflict string, excludePrefixes, managedPrefixes []string) (*serverPlan, error) {
 	plan := &serverPlan{pending: map[string]bool{}}
+	for _, db := range sortedKeys(spec.Databases) {
+		if owner, ok := st.dbOwners[db]; ok && owner != spec.Databases[db].Owner && !transfersOwnership(owner) {
+			a.info(fmt.Sprintf("database %s is owned by %s (Azure-managed), so it keeps that owner; its schemas and objects (except Azure-managed ones) go to %s, which gets the database privileges the spec lists",
+				db, owner, spec.Databases[db].Owner))
+		}
+	}
 	var create, grant, remove []applyChange
 	createChange := func(p principal) applyChange {
 		return applyChange{Op: "+", Principal: p.Name, What: fmt.Sprintf("principal (%s %s)", p.Type, p.OID),
@@ -746,9 +756,19 @@ func (a *App) planApply(spec *applySpec, st *applyState, prune, onConflict strin
 		p := sp.principal
 		listed[p.Name] = true
 		wantDBs := map[string][]string{}
+		owned := map[string]bool{} // databases p owns, now or once this run transfers them
+		// A database's owner has every privilege: skip the ones it owns now, or will once
+		// this run transfers the database (not when an azure* role owns it: that is left
+		// alone, so the principal needs the privileges the spec lists).
+		// Its explicit privileges there are left as they are (a revoke before the transfer
+		// would leave it with less if the transfer then failed).
+		for db := range st.dbOwners {
+			if st.dbOwners[db] == p.Name || (spec.Databases[db] != nil && spec.Databases[db].Owner == p.Name && transfersOwnership(st.dbOwners[db])) {
+				owned[db] = true
+			}
+		}
 		for db, acc := range sp.Databases {
-			// A database's owner (now, or once the spec makes it one) has every privilege.
-			if st.dbOwners[db] == p.Name || (spec.Databases[db] != nil && spec.Databases[db].Owner == p.Name) {
+			if owned[db] {
 				continue
 			}
 			wantDBs[db] = acc.Privileges
@@ -809,7 +829,13 @@ func (a *App) planApply(spec *applySpec, st *applyState, prune, onConflict strin
 				remove = append(remove, stmtChange("-", p.Name, "member of "+strings.Join(extra, ", "),
 					fmt.Sprintf("REVOKE %s FROM %s", pg.Idents(extra), pg.Ident(p.Name))))
 			}
-			remove = append(remove, revokeDBs("-", p.Name, curDBs, wantDBs)...)
+			notOwned := map[string][]string{}
+			for db, privs := range curDBs {
+				if !owned[db] {
+					notOwned[db] = privs
+				}
+			}
+			remove = append(remove, revokeDBs("-", p.Name, notOwned, wantDBs)...)
 		}
 	}
 
@@ -1016,7 +1042,7 @@ func planDatabase(spec *applySpec, db string, dst *dbState, prune bool, unlisted
 	}
 	// ownerAtRun is who owns something when the grants run: owners are changed first.
 	ownerAtRun := func(owner string) string {
-		if newOwner != "" && !strings.HasPrefix(owner, "azure") {
+		if newOwner != "" && transfersOwnership(owner) {
 			return newOwner
 		}
 		if owner == "pg_database_owner" {

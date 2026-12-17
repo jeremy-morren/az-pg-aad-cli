@@ -4,8 +4,8 @@ exit 0
 {
   "database": "postgres",
   "major": 18,
-  "minor": 6,
-  "pgaadauth": "1.13"
+  "minor": 7,
+  "pgaadauth": "1.16"
 }
 
 $ azpgaad server info --query currentUser -o tsv
@@ -28,8 +28,14 @@ exit 0
 --- stdout
 [
   {
+    "name": "pgbouncer",
+    "owner": "azuresu",
+    "azureManaged": true
+  },
+  {
     "name": "public",
-    "owner": "azure_pg_admin"
+    "owner": "azure_pg_admin",
+    "azureManaged": false
   }
 ]
 
@@ -52,4 +58,40 @@ exit 0
     "name": "azure_pg_admin"
   }
 ]
+
+$ azpgaad role list --all --query "[?roleName=='azure_pg_admin' || roleName=='pg_read_all_data'].{roleName: roleName, canLogin: canLogin, createRole: createRole, createDb: createDb, inherit: inherit}"
+exit 0
+--- stdout
+[
+  {
+    "canLogin": false,
+    "createDb": false,
+    "createRole": false,
+    "inherit": true,
+    "roleName": "azure_pg_admin"
+  },
+  {
+    "canLogin": false,
+    "createDb": false,
+    "createRole": false,
+    "inherit": true,
+    "roleName": "pg_read_all_data"
+  }
+]
+
+$ azpgaad schema list --database postgres --query "[?azureManaged]"
+exit 0
+--- stdout
+[
+  {
+    "azureManaged": true,
+    "name": "pgbouncer",
+    "owner": "azuresu"
+  }
+]
+
+$ azpgaad schema grant --name PUBLIC --privilege USAGE --database postgres --dry-run --query "statements[?contains(@, 'pgbouncer')]"
+exit 0
+--- stdout
+[]
 

@@ -1,7 +1,8 @@
 [
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -10,7 +11,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -19,7 +21,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -28,7 +31,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -37,7 +41,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -82,7 +87,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -127,7 +133,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -172,7 +179,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -195,8 +203,16 @@
         [
           "user1@example.com",
           "user",
-          "aaaaaaaa-0000-0000-0000-000000000001",
           "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          true
+        ],
+        [
+          "user2@example.com",
+          "user",
+          "aaaaaaaa-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           true
         ]
@@ -205,7 +221,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -246,7 +263,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -269,8 +287,16 @@
         [
           "user1@example.com",
           "user",
-          "aaaaaaaa-0000-0000-0000-000000000001",
           "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          true
+        ],
+        [
+          "user2@example.com",
+          "user",
+          "aaaaaaaa-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           true
         ]
@@ -279,7 +305,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -320,7 +347,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -346,7 +374,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -380,7 +409,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -406,7 +436,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -430,15 +461,23 @@
           "azpgaad_test_user",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
-          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           false
         ],
         [
           "user1@example.com",
           "user",
-          "aaaaaaaa-0000-0000-0000-000000000001",
           "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          true
+        ],
+        [
+          "user2@example.com",
+          "user",
+          "aaaaaaaa-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           true
         ]
@@ -447,7 +486,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -471,15 +511,23 @@
           "azpgaad_test_user",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
-          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           false
         ],
         [
           "user1@example.com",
           "user",
-          "aaaaaaaa-0000-0000-0000-000000000001",
           "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          true
+        ],
+        [
+          "user2@example.com",
+          "user",
+          "aaaaaaaa-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           true
         ]
@@ -488,12 +536,13 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
     "op": "query",
-    "sql": "select r.rolname as rolename,\n  (select array_agg(m.rolname::text order by m.rolname)\n   from pg_auth_members am join pg_roles m on m.oid = am.roleid\n   where am.member = r.oid) as memberof,\n  case when $2::text is null then null else\n    (select array_agg(p.p order by p.ord)\n     from unnest(array['CONNECT', 'CREATE', 'TEMPORARY']) with ordinality p(p, ord)\n     where has_database_privilege(r.oid, $2::text, p.p)) end as dbprivileges,\n  a.rolname as aadname, a.principaltype as aadtype, a.objectid as aadobjectid,\n  a.tenantid as aadtenantid, a.isadmin = 1 as aadisadmin\nfrom pg_roles r\nleft join pg_catalog.pgaadauth_list_principals(false) a on a.rolname = r.rolname\nwhere $1::boolean or (not starts_with(r.rolname, 'pg_') and not starts_with(r.rolname, 'azure') and r.rolname <> 'replication')\norder by r.rolname",
+    "sql": "select r.rolname as rolename,\n  r.rolcanlogin as canlogin, r.rolcreaterole as createrole, r.rolcreatedb as createdb,\n  r.rolinherit as inherit,\n  (select array_agg(distinct m.rolname::text order by m.rolname::text)\n   from pg_auth_members am join pg_roles m on m.oid = am.roleid\n   where am.member = r.oid) as memberof,\n  (select json_agg(json_build_object(\n            'role', m.rolname,\n            'admin', am.admin_option,\n            'inherit', coalesce((to_jsonb(am) ->> 'inherit_option')::boolean, r.rolinherit),\n            'set', coalesce((to_jsonb(am) ->> 'set_option')::boolean, true),\n            'grantor', pg_get_userbyid(am.grantor))\n          order by m.rolname, pg_get_userbyid(am.grantor))\n   from pg_auth_members am join pg_roles m on m.oid = am.roleid\n   where am.member = r.oid) as memberships,\n  case when $2::text is null then null else\n    (select array_agg(p.p order by p.ord)\n     from unnest(array['CONNECT', 'CREATE', 'TEMPORARY']) with ordinality p(p, ord)\n     where has_database_privilege(r.oid, $2::text, p.p)) end as dbprivileges,\n  a.rolname as aadname, a.principaltype as aadtype, a.objectid as aadobjectid,\n  a.tenantid as aadtenantid, a.isadmin = 1 as aadisadmin\nfrom pg_roles r\nleft join pg_catalog.pgaadauth_list_principals(false) a on a.rolname = r.rolname\nwhere $1::boolean or (not starts_with(r.rolname, 'pg_') and not starts_with(r.rolname, 'azure') and r.rolname <> 'replication')\norder by r.rolname",
     "args": [
       false,
       null
@@ -501,7 +550,12 @@
     "result": {
       "columns": [
         "rolename",
+        "canlogin",
+        "createrole",
+        "createdb",
+        "inherit",
         "memberof",
+        "memberships",
         "dbprivileges",
         "aadname",
         "aadtype",
@@ -512,33 +566,99 @@
       "rows": [
         [
           "azpgaad_test_user",
+          true,
+          false,
+          false,
+          true,
+          null,
           null,
           null,
           "azpgaad_test_user",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
-          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false
         ],
         [
           "user1@example.com",
+          true,
+          true,
+          true,
+          true,
           [
-            "azpgaad_test_user",
             "azure_pg_admin"
+          ],
+          [
+            {
+              "admin": true,
+              "grantor": "azuresu",
+              "inherit": true,
+              "role": "azure_pg_admin",
+              "set": true
+            }
           ],
           null,
           "user1@example.com",
           "user",
-          "aaaaaaaa-0000-0000-0000-000000000001",
           "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           true
+        ],
+        [
+          "user2@example.com",
+          true,
+          true,
+          true,
+          true,
+          [
+            "azpgaad_test_user",
+            "azure_pg_admin"
+          ],
+          [
+            {
+              "admin": true,
+              "grantor": "azuresu",
+              "inherit": false,
+              "role": "azpgaad_test_user",
+              "set": false
+            },
+            {
+              "admin": true,
+              "grantor": "azuresu",
+              "inherit": true,
+              "role": "azure_pg_admin",
+              "set": true
+            }
+          ],
+          null,
+          "user2@example.com",
+          "user",
+          "aaaaaaaa-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          true
+        ],
+        [
+          "pgqs_secure_reader",
+          false,
+          false,
+          false,
+          true,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
         ]
       ]
     }
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -596,7 +716,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -620,15 +741,23 @@
           "azpgaad_test_user",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
-          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           false
         ],
         [
           "user1@example.com",
           "user",
-          "aaaaaaaa-0000-0000-0000-000000000001",
           "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          true
+        ],
+        [
+          "user2@example.com",
+          "user",
+          "aaaaaaaa-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           true
         ]
@@ -637,7 +766,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -646,7 +776,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -667,7 +798,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -688,7 +820,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -705,7 +838,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -722,7 +856,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -746,7 +881,7 @@
           "azpgaad_test_plain",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
-          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           false
         ],
@@ -754,15 +889,23 @@
           "azpgaad_test_user",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
-          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           false
         ],
         [
           "user1@example.com",
           "user",
-          "aaaaaaaa-0000-0000-0000-000000000001",
           "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          true
+        ],
+        [
+          "user2@example.com",
+          "user",
+          "aaaaaaaa-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           true
         ]
@@ -771,7 +914,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -780,7 +924,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -806,7 +951,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -832,7 +978,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -871,7 +1018,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -922,7 +1070,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -946,7 +1095,7 @@
           "azpgaad_test_plain",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
-          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           false
         ],
@@ -954,7 +1103,7 @@
           "azpgaad_test_plain2",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
-          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           false
         ],
@@ -962,15 +1111,23 @@
           "azpgaad_test_user",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
-          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           false
         ],
         [
           "user1@example.com",
           "user",
-          "aaaaaaaa-0000-0000-0000-000000000001",
           "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          true
+        ],
+        [
+          "user2@example.com",
+          "user",
+          "aaaaaaaa-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           true
         ]
@@ -979,7 +1136,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -1013,7 +1171,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -1056,7 +1215,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -1073,7 +1233,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -1094,7 +1255,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -1115,7 +1277,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -1132,7 +1295,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -1153,7 +1317,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -1170,7 +1335,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -1193,8 +1359,16 @@
         [
           "user1@example.com",
           "user",
-          "aaaaaaaa-0000-0000-0000-000000000001",
           "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          true
+        ],
+        [
+          "user2@example.com",
+          "user",
+          "aaaaaaaa-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           true
         ]
@@ -1203,7 +1377,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -1212,7 +1387,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -1221,7 +1397,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -1230,7 +1407,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",

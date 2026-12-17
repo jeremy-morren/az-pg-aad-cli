@@ -25,6 +25,7 @@ principal list --query "[?starts_with(name, 'azpgaad_test_')].name"
 apply --spec '{"principals":[{"name":"azpgaad_test_ap1","oid":"${AZPGAAD_TEST_USER_OID}","type":"user","roles":["pg_read_all_data"],"databases":{"azpgaad_test_applydb":["CONNECT","TEMP"]}},{"name":"azpgaad_test_ap2","oid":"${AZPGAAD_TEST_USER_OID}","type":"user","roles":["pg_read_all_data"],"databases":{"azpgaad_test_applydb":["CONNECT"]}}]}' --echo
 apply --spec '{"principals":[{"name":"azpgaad_test_ap1","oid":"${AZPGAAD_TEST_USER_OID}","type":"user","roles":["pg_read_all_data"],"databases":{"azpgaad_test_applydb":["CONNECT","TEMP"]}},{"name":"azpgaad_test_ap2","oid":"${AZPGAAD_TEST_USER_OID}","type":"user","roles":["pg_read_all_data"],"databases":{"azpgaad_test_applydb":["CONNECT"]}}]}'
 role list --database azpgaad_test_applydb --query "[?starts_with(roleName, 'azpgaad_test_')].{roleName: roleName, memberOf: memberOf, dbPrivileges: dbPrivileges}"
+role list --query "[?roleName=='azpgaad_test_ap1'].{roleName: roleName, canLogin: canLogin, memberships: memberships}"
 
 # A new desired state. ap3 exists but isn't an Entra role: an error unless --on-conflict.
 # Without --prune only additions are made.
@@ -55,6 +56,7 @@ apply --spec '{"principals":[{"name":"azpgaad_test_ap1","oid":"${AZPGAAD_TEST_US
 apply --spec '{"principals":[{"name":"azpgaad_test_ap1","oid":"${AZPGAAD_TEST_USER_OID}","type":"user","databases":{"azpgaad_test_applydb":{"privileges":["CONNECT","CREATE"],"schemas":{"*":["ALL"]}}}},{"name":"azpgaad_test_ap2","oid":"${AZPGAAD_TEST_USER_OID}","type":"user","databases":{"azpgaad_test_applydb":{"privileges":["connect"],"schemas":{"*":["usage"]},"defaultPrivileges":[{"on":"tables","privileges":["select","insert"],"forRoles":["azpgaad_test_ap1"]},{"on":"sequences","privileges":["usage"],"forRoles":["azpgaad_test_ap1"],"schemas":["sales"]}]}}}],"databases":{"azpgaad_test_applydb":{"owner":"azpgaad_test_ap1"}}}'
 owner list --database azpgaad_test_applydb
 report --database azpgaad_test_applydb --query "{schema: privileges.schema[?starts_with(role, 'azpgaad_test_')], default: privileges.default[?starts_with(grantee, 'azpgaad_test_')]}"
+report --database azpgaad_test_applydb --query "{database: databases[?name=='azpgaad_test_applydb'], schemas: schemas}"
 
 # ap3, an Entra principal the spec doesn't list, gets schema and default privileges in the
 # database (the admin no longer owns it: these join ap1 temporarily). --prune drop revokes

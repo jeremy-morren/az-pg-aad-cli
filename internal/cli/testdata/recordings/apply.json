@@ -1265,7 +1265,7 @@
   {
     "db": "postgres",
     "op": "query",
-    "sql": "select r.rolname as rolename,\n  (select array_agg(m.rolname::text order by m.rolname)\n   from pg_auth_members am join pg_roles m on m.oid = am.roleid\n   where am.member = r.oid) as memberof,\n  case when $2::text is null then null else\n    (select array_agg(p.p order by p.ord)\n     from unnest(array['CONNECT', 'CREATE', 'TEMPORARY']) with ordinality p(p, ord)\n     where has_database_privilege(r.oid, $2::text, p.p)) end as dbprivileges,\n  a.rolname as aadname, a.principaltype as aadtype, a.objectid as aadobjectid,\n  a.tenantid as aadtenantid, a.isadmin = 1 as aadisadmin\nfrom pg_roles r\nleft join pg_catalog.pgaadauth_list_principals(false) a on a.rolname = r.rolname\nwhere $1::boolean or (not starts_with(r.rolname, 'pg_') and not starts_with(r.rolname, 'azure') and r.rolname <> 'replication')\norder by r.rolname",
+    "sql": "select r.rolname as rolename,\n  r.rolcanlogin as canlogin, r.rolcreaterole as createrole, r.rolcreatedb as createdb,\n  r.rolinherit as inherit,\n  (select array_agg(distinct m.rolname::text order by m.rolname::text)\n   from pg_auth_members am join pg_roles m on m.oid = am.roleid\n   where am.member = r.oid) as memberof,\n  (select json_agg(json_build_object(\n            'role', m.rolname,\n            'admin', am.admin_option,\n            'inherit', coalesce((to_jsonb(am) ->> 'inherit_option')::boolean, r.rolinherit),\n            'set', coalesce((to_jsonb(am) ->> 'set_option')::boolean, true),\n            'grantor', pg_get_userbyid(am.grantor))\n          order by m.rolname, pg_get_userbyid(am.grantor))\n   from pg_auth_members am join pg_roles m on m.oid = am.roleid\n   where am.member = r.oid) as memberships,\n  case when $2::text is null then null else\n    (select array_agg(p.p order by p.ord)\n     from unnest(array['CONNECT', 'CREATE', 'TEMPORARY']) with ordinality p(p, ord)\n     where has_database_privilege(r.oid, $2::text, p.p)) end as dbprivileges,\n  a.rolname as aadname, a.principaltype as aadtype, a.objectid as aadobjectid,\n  a.tenantid as aadtenantid, a.isadmin = 1 as aadisadmin\nfrom pg_roles r\nleft join pg_catalog.pgaadauth_list_principals(false) a on a.rolname = r.rolname\nwhere $1::boolean or (not starts_with(r.rolname, 'pg_') and not starts_with(r.rolname, 'azure') and r.rolname <> 'replication')\norder by r.rolname",
     "args": [
       false,
       "azpgaad_test_applydb"
@@ -1273,7 +1273,12 @@
     "result": {
       "columns": [
         "rolename",
+        "canlogin",
+        "createrole",
+        "createdb",
+        "inherit",
         "memberof",
+        "memberships",
         "dbprivileges",
         "aadname",
         "aadtype",
@@ -1284,8 +1289,21 @@
       "rows": [
         [
           "azpgaad_test_ap1",
+          true,
+          false,
+          false,
+          true,
           [
             "pg_read_all_data"
+          ],
+          [
+            {
+              "admin": false,
+              "grantor": "azure_pg_admin",
+              "inherit": true,
+              "role": "pg_read_all_data",
+              "set": true
+            }
           ],
           [
             "CONNECT",
@@ -1299,8 +1317,21 @@
         ],
         [
           "azpgaad_test_ap2",
+          true,
+          false,
+          false,
+          true,
           [
             "pg_read_all_data"
+          ],
+          [
+            {
+              "admin": false,
+              "grantor": "azure_pg_admin",
+              "inherit": true,
+              "role": "pg_read_all_data",
+              "set": true
+            }
           ],
           [
             "CONNECT",
@@ -1314,6 +1345,11 @@
         ],
         [
           "azpgaad_test_ap3",
+          false,
+          false,
+          false,
+          true,
+          null,
           null,
           [
             "CONNECT",
@@ -1327,8 +1363,21 @@
         ],
         [
           "user2@example.com",
+          true,
+          true,
+          true,
+          true,
           [
             "azure_pg_admin"
+          ],
+          [
+            {
+              "admin": true,
+              "grantor": "azuresu",
+              "inherit": true,
+              "role": "azure_pg_admin",
+              "set": true
+            }
           ],
           [
             "CONNECT",
@@ -1343,11 +1392,45 @@
         ],
         [
           "user1@example.com",
+          true,
+          true,
+          true,
+          true,
           [
             "azpgaad_test_ap1",
             "azpgaad_test_ap2",
             "azpgaad_test_ap3",
             "azure_pg_admin"
+          ],
+          [
+            {
+              "admin": true,
+              "grantor": "azuresu",
+              "inherit": false,
+              "role": "azpgaad_test_ap1",
+              "set": false
+            },
+            {
+              "admin": true,
+              "grantor": "azuresu",
+              "inherit": false,
+              "role": "azpgaad_test_ap2",
+              "set": false
+            },
+            {
+              "admin": true,
+              "grantor": "azuresu",
+              "inherit": false,
+              "role": "azpgaad_test_ap3",
+              "set": false
+            },
+            {
+              "admin": true,
+              "grantor": "azuresu",
+              "inherit": true,
+              "role": "azure_pg_admin",
+              "set": true
+            }
           ],
           [
             "CONNECT",
@@ -1362,11 +1445,203 @@
         ],
         [
           "pgqs_secure_reader",
+          false,
+          false,
+          false,
+          true,
+          null,
           null,
           [
             "CONNECT",
             "TEMPORARY"
           ],
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      ]
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "connect",
+    "version": 180007
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select r.rolname as rolename,\n  r.rolcanlogin as canlogin, r.rolcreaterole as createrole, r.rolcreatedb as createdb,\n  r.rolinherit as inherit,\n  (select array_agg(distinct m.rolname::text order by m.rolname::text)\n   from pg_auth_members am join pg_roles m on m.oid = am.roleid\n   where am.member = r.oid) as memberof,\n  (select json_agg(json_build_object(\n            'role', m.rolname,\n            'admin', am.admin_option,\n            'inherit', coalesce((to_jsonb(am) ->> 'inherit_option')::boolean, r.rolinherit),\n            'set', coalesce((to_jsonb(am) ->> 'set_option')::boolean, true),\n            'grantor', pg_get_userbyid(am.grantor))\n          order by m.rolname, pg_get_userbyid(am.grantor))\n   from pg_auth_members am join pg_roles m on m.oid = am.roleid\n   where am.member = r.oid) as memberships,\n  case when $2::text is null then null else\n    (select array_agg(p.p order by p.ord)\n     from unnest(array['CONNECT', 'CREATE', 'TEMPORARY']) with ordinality p(p, ord)\n     where has_database_privilege(r.oid, $2::text, p.p)) end as dbprivileges,\n  a.rolname as aadname, a.principaltype as aadtype, a.objectid as aadobjectid,\n  a.tenantid as aadtenantid, a.isadmin = 1 as aadisadmin\nfrom pg_roles r\nleft join pg_catalog.pgaadauth_list_principals(false) a on a.rolname = r.rolname\nwhere $1::boolean or (not starts_with(r.rolname, 'pg_') and not starts_with(r.rolname, 'azure') and r.rolname <> 'replication')\norder by r.rolname",
+    "args": [
+      false,
+      null
+    ],
+    "result": {
+      "columns": [
+        "rolename",
+        "canlogin",
+        "createrole",
+        "createdb",
+        "inherit",
+        "memberof",
+        "memberships",
+        "dbprivileges",
+        "aadname",
+        "aadtype",
+        "aadobjectid",
+        "aadtenantid",
+        "aadisadmin"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_ap1",
+          true,
+          false,
+          false,
+          true,
+          [
+            "pg_read_all_data"
+          ],
+          [
+            {
+              "admin": false,
+              "grantor": "azure_pg_admin",
+              "inherit": true,
+              "role": "pg_read_all_data",
+              "set": true
+            }
+          ],
+          null,
+          "azpgaad_test_ap1",
+          "user",
+          "aaaaaaaa-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false
+        ],
+        [
+          "azpgaad_test_ap2",
+          true,
+          false,
+          false,
+          true,
+          [
+            "pg_read_all_data"
+          ],
+          [
+            {
+              "admin": false,
+              "grantor": "azure_pg_admin",
+              "inherit": true,
+              "role": "pg_read_all_data",
+              "set": true
+            }
+          ],
+          null,
+          "azpgaad_test_ap2",
+          "user",
+          "aaaaaaaa-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false
+        ],
+        [
+          "azpgaad_test_ap3",
+          false,
+          false,
+          false,
+          true,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          "user2@example.com",
+          true,
+          true,
+          true,
+          true,
+          [
+            "azure_pg_admin"
+          ],
+          [
+            {
+              "admin": true,
+              "grantor": "azuresu",
+              "inherit": true,
+              "role": "azure_pg_admin",
+              "set": true
+            }
+          ],
+          null,
+          "user2@example.com",
+          "user",
+          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          true
+        ],
+        [
+          "user1@example.com",
+          true,
+          true,
+          true,
+          true,
+          [
+            "azpgaad_test_ap1",
+            "azpgaad_test_ap2",
+            "azpgaad_test_ap3",
+            "azure_pg_admin"
+          ],
+          [
+            {
+              "admin": true,
+              "grantor": "azuresu",
+              "inherit": false,
+              "role": "azpgaad_test_ap1",
+              "set": false
+            },
+            {
+              "admin": true,
+              "grantor": "azuresu",
+              "inherit": false,
+              "role": "azpgaad_test_ap2",
+              "set": false
+            },
+            {
+              "admin": true,
+              "grantor": "azuresu",
+              "inherit": false,
+              "role": "azpgaad_test_ap3",
+              "set": false
+            },
+            {
+              "admin": true,
+              "grantor": "azuresu",
+              "inherit": true,
+              "role": "azure_pg_admin",
+              "set": true
+            }
+          ],
+          null,
+          "user1@example.com",
+          "user",
+          "aaaaaaaa-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          true
+        ],
+        [
+          "pgqs_secure_reader",
+          false,
+          false,
+          false,
+          true,
+          null,
+          null,
+          null,
           null,
           null,
           null,
@@ -2894,7 +3169,7 @@
   {
     "db": "postgres",
     "op": "query",
-    "sql": "select r.rolname as rolename,\n  (select array_agg(m.rolname::text order by m.rolname)\n   from pg_auth_members am join pg_roles m on m.oid = am.roleid\n   where am.member = r.oid) as memberof,\n  case when $2::text is null then null else\n    (select array_agg(p.p order by p.ord)\n     from unnest(array['CONNECT', 'CREATE', 'TEMPORARY']) with ordinality p(p, ord)\n     where has_database_privilege(r.oid, $2::text, p.p)) end as dbprivileges,\n  a.rolname as aadname, a.principaltype as aadtype, a.objectid as aadobjectid,\n  a.tenantid as aadtenantid, a.isadmin = 1 as aadisadmin\nfrom pg_roles r\nleft join pg_catalog.pgaadauth_list_principals(false) a on a.rolname = r.rolname\nwhere $1::boolean or (not starts_with(r.rolname, 'pg_') and not starts_with(r.rolname, 'azure') and r.rolname <> 'replication')\norder by r.rolname",
+    "sql": "select r.rolname as rolename,\n  r.rolcanlogin as canlogin, r.rolcreaterole as createrole, r.rolcreatedb as createdb,\n  r.rolinherit as inherit,\n  (select array_agg(distinct m.rolname::text order by m.rolname::text)\n   from pg_auth_members am join pg_roles m on m.oid = am.roleid\n   where am.member = r.oid) as memberof,\n  (select json_agg(json_build_object(\n            'role', m.rolname,\n            'admin', am.admin_option,\n            'inherit', coalesce((to_jsonb(am) ->> 'inherit_option')::boolean, r.rolinherit),\n            'set', coalesce((to_jsonb(am) ->> 'set_option')::boolean, true),\n            'grantor', pg_get_userbyid(am.grantor))\n          order by m.rolname, pg_get_userbyid(am.grantor))\n   from pg_auth_members am join pg_roles m on m.oid = am.roleid\n   where am.member = r.oid) as memberships,\n  case when $2::text is null then null else\n    (select array_agg(p.p order by p.ord)\n     from unnest(array['CONNECT', 'CREATE', 'TEMPORARY']) with ordinality p(p, ord)\n     where has_database_privilege(r.oid, $2::text, p.p)) end as dbprivileges,\n  a.rolname as aadname, a.principaltype as aadtype, a.objectid as aadobjectid,\n  a.tenantid as aadtenantid, a.isadmin = 1 as aadisadmin\nfrom pg_roles r\nleft join pg_catalog.pgaadauth_list_principals(false) a on a.rolname = r.rolname\nwhere $1::boolean or (not starts_with(r.rolname, 'pg_') and not starts_with(r.rolname, 'azure') and r.rolname <> 'replication')\norder by r.rolname",
     "args": [
       false,
       "azpgaad_test_applydb"
@@ -2902,7 +3177,12 @@
     "result": {
       "columns": [
         "rolename",
+        "canlogin",
+        "createrole",
+        "createdb",
+        "inherit",
         "memberof",
+        "memberships",
         "dbprivileges",
         "aadname",
         "aadtype",
@@ -2913,8 +3193,21 @@
       "rows": [
         [
           "azpgaad_test_ap1",
+          true,
+          false,
+          false,
+          true,
           [
             "pg_write_all_data"
+          ],
+          [
+            {
+              "admin": false,
+              "grantor": "azure_pg_admin",
+              "inherit": true,
+              "role": "pg_write_all_data",
+              "set": true
+            }
           ],
           [
             "CONNECT",
@@ -2928,6 +3221,11 @@
         ],
         [
           "azpgaad_test_ap2",
+          true,
+          false,
+          false,
+          true,
+          null,
           null,
           [
             "CONNECT",
@@ -2941,6 +3239,11 @@
         ],
         [
           "azpgaad_test_ap3",
+          false,
+          false,
+          false,
+          true,
+          null,
           null,
           [
             "CONNECT",
@@ -2954,8 +3257,21 @@
         ],
         [
           "user2@example.com",
+          true,
+          true,
+          true,
+          true,
           [
             "azure_pg_admin"
+          ],
+          [
+            {
+              "admin": true,
+              "grantor": "azuresu",
+              "inherit": true,
+              "role": "azure_pg_admin",
+              "set": true
+            }
           ],
           [
             "CONNECT",
@@ -2970,11 +3286,45 @@
         ],
         [
           "user1@example.com",
+          true,
+          true,
+          true,
+          true,
           [
             "azpgaad_test_ap1",
             "azpgaad_test_ap2",
             "azpgaad_test_ap3",
             "azure_pg_admin"
+          ],
+          [
+            {
+              "admin": true,
+              "grantor": "azuresu",
+              "inherit": false,
+              "role": "azpgaad_test_ap1",
+              "set": false
+            },
+            {
+              "admin": true,
+              "grantor": "azuresu",
+              "inherit": false,
+              "role": "azpgaad_test_ap2",
+              "set": false
+            },
+            {
+              "admin": true,
+              "grantor": "azuresu",
+              "inherit": false,
+              "role": "azpgaad_test_ap3",
+              "set": false
+            },
+            {
+              "admin": true,
+              "grantor": "azuresu",
+              "inherit": true,
+              "role": "azure_pg_admin",
+              "set": true
+            }
           ],
           [
             "CONNECT",
@@ -2989,6 +3339,11 @@
         ],
         [
           "pgqs_secure_reader",
+          false,
+          false,
+          false,
+          true,
+          null,
           null,
           [
             "CONNECT",
@@ -4620,6 +4975,64 @@
   {
     "db": "postgres",
     "op": "query",
+    "sql": "select d.datname as name, pg_get_userbyid(d.datdba) as owner\nfrom pg_database d\nwhere not d.datistemplate\norder by d.datname",
+    "result": {
+      "columns": [
+        "name",
+        "owner"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_applydb",
+          "azpgaad_test_ap1"
+        ],
+        [
+          "azure_maintenance",
+          "azuresu"
+        ],
+        [
+          "azure_sys",
+          "azuresu"
+        ],
+        [
+          "postgres",
+          "azure_pg_admin"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "connect",
+    "version": 180007
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select n.nspname as name, pg_get_userbyid(n.nspowner) as owner\nfrom pg_namespace n\nwhere $1::boolean or (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\norder by n.nspname",
+    "args": [
+      false
+    ],
+    "result": {
+      "columns": [
+        "name",
+        "owner"
+      ],
+      "rows": [
+        [
+          "public",
+          "azure_pg_admin"
+        ],
+        [
+          "sales",
+          "azpgaad_test_ap1"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "query",
     "sql": "select t.rolname as name, t.principaltype as type, t.objectid, t.tenantid,\n  t.ismfa = 1 as ismfa, t.isadmin = 1 as isadmin\nfrom pg_catalog.pgaadauth_list_principals(false) t\nwhere (not $1::boolean or t.rolname <> current_user)\n  and not (t.rolname = any($2::text[]))\norder by t.rolname",
     "args": [
       false,
@@ -4673,7 +5086,7 @@
   {
     "db": "postgres",
     "op": "query",
-    "sql": "select r.rolname as rolename,\n  (select array_agg(m.rolname::text order by m.rolname)\n   from pg_auth_members am join pg_roles m on m.oid = am.roleid\n   where am.member = r.oid) as memberof,\n  case when $2::text is null then null else\n    (select array_agg(p.p order by p.ord)\n     from unnest(array['CONNECT', 'CREATE', 'TEMPORARY']) with ordinality p(p, ord)\n     where has_database_privilege(r.oid, $2::text, p.p)) end as dbprivileges,\n  a.rolname as aadname, a.principaltype as aadtype, a.objectid as aadobjectid,\n  a.tenantid as aadtenantid, a.isadmin = 1 as aadisadmin\nfrom pg_roles r\nleft join pg_catalog.pgaadauth_list_principals(false) a on a.rolname = r.rolname\nwhere $1::boolean or (not starts_with(r.rolname, 'pg_') and not starts_with(r.rolname, 'azure') and r.rolname <> 'replication')\norder by r.rolname",
+    "sql": "select r.rolname as rolename,\n  r.rolcanlogin as canlogin, r.rolcreaterole as createrole, r.rolcreatedb as createdb,\n  r.rolinherit as inherit,\n  (select array_agg(distinct m.rolname::text order by m.rolname::text)\n   from pg_auth_members am join pg_roles m on m.oid = am.roleid\n   where am.member = r.oid) as memberof,\n  (select json_agg(json_build_object(\n            'role', m.rolname,\n            'admin', am.admin_option,\n            'inherit', coalesce((to_jsonb(am) ->> 'inherit_option')::boolean, r.rolinherit),\n            'set', coalesce((to_jsonb(am) ->> 'set_option')::boolean, true),\n            'grantor', pg_get_userbyid(am.grantor))\n          order by m.rolname, pg_get_userbyid(am.grantor))\n   from pg_auth_members am join pg_roles m on m.oid = am.roleid\n   where am.member = r.oid) as memberships,\n  case when $2::text is null then null else\n    (select array_agg(p.p order by p.ord)\n     from unnest(array['CONNECT', 'CREATE', 'TEMPORARY']) with ordinality p(p, ord)\n     where has_database_privilege(r.oid, $2::text, p.p)) end as dbprivileges,\n  a.rolname as aadname, a.principaltype as aadtype, a.objectid as aadobjectid,\n  a.tenantid as aadtenantid, a.isadmin = 1 as aadisadmin\nfrom pg_roles r\nleft join pg_catalog.pgaadauth_list_principals(false) a on a.rolname = r.rolname\nwhere $1::boolean or (not starts_with(r.rolname, 'pg_') and not starts_with(r.rolname, 'azure') and r.rolname <> 'replication')\norder by r.rolname",
     "args": [
       false,
       "azpgaad_test_applydb"
@@ -4681,7 +5094,12 @@
     "result": {
       "columns": [
         "rolename",
+        "canlogin",
+        "createrole",
+        "createdb",
+        "inherit",
         "memberof",
+        "memberships",
         "dbprivileges",
         "aadname",
         "aadtype",
@@ -4692,6 +5110,11 @@
       "rows": [
         [
           "azpgaad_test_ap1",
+          true,
+          false,
+          false,
+          true,
+          null,
           null,
           [
             "CONNECT",
@@ -4706,6 +5129,11 @@
         ],
         [
           "azpgaad_test_ap2",
+          true,
+          false,
+          false,
+          true,
+          null,
           null,
           [
             "CONNECT",
@@ -4719,8 +5147,21 @@
         ],
         [
           "user2@example.com",
+          true,
+          true,
+          true,
+          true,
           [
             "azure_pg_admin"
+          ],
+          [
+            {
+              "admin": true,
+              "grantor": "azuresu",
+              "inherit": true,
+              "role": "azure_pg_admin",
+              "set": true
+            }
           ],
           [
             "CONNECT",
@@ -4735,10 +5176,37 @@
         ],
         [
           "user1@example.com",
+          true,
+          true,
+          true,
+          true,
           [
             "azpgaad_test_ap1",
             "azpgaad_test_ap2",
             "azure_pg_admin"
+          ],
+          [
+            {
+              "admin": true,
+              "grantor": "azuresu",
+              "inherit": false,
+              "role": "azpgaad_test_ap1",
+              "set": false
+            },
+            {
+              "admin": true,
+              "grantor": "azuresu",
+              "inherit": false,
+              "role": "azpgaad_test_ap2",
+              "set": false
+            },
+            {
+              "admin": true,
+              "grantor": "azuresu",
+              "inherit": true,
+              "role": "azure_pg_admin",
+              "set": true
+            }
           ],
           [
             "CONNECT",
@@ -4753,6 +5221,11 @@
         ],
         [
           "pgqs_secure_reader",
+          false,
+          false,
+          false,
+          true,
+          null,
           null,
           [
             "CONNECT",
@@ -4769,8 +5242,602 @@
   },
   {
     "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select r.rolname from pg_roles r where (not starts_with(r.rolname, 'pg_') and not starts_with(r.rolname, 'azure') and r.rolname <> 'replication') order by r.rolname",
+    "result": {
+      "columns": [
+        "rolname"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_ap1"
+        ],
+        [
+          "azpgaad_test_ap2"
+        ],
+        [
+          "user2@example.com"
+        ],
+        [
+          "user1@example.com"
+        ],
+        [
+          "pgqs_secure_reader"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select r.name as role, $1::text as database,\n  coalesce((select array_agg(p.p order by p.ord)\n            from unnest(array['CONNECT', 'CREATE', 'TEMPORARY']) with ordinality p(p, ord)\n            where has_database_privilege(r.name, $1::text, p.p)), '{}') as privileges\nfrom unnest($2::text[]) with ordinality r(name, ord)\norder by r.ord",
+    "args": [
+      "azpgaad_test_applydb",
+      [
+        "azpgaad_test_ap1",
+        "azpgaad_test_ap2",
+        "user2@example.com",
+        "user1@example.com",
+        "pgqs_secure_reader",
+        "public"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "role",
+        "database",
+        "privileges"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_ap1",
+          "azpgaad_test_applydb",
+          [
+            "CONNECT",
+            "CREATE",
+            "TEMPORARY"
+          ]
+        ],
+        [
+          "azpgaad_test_ap2",
+          "azpgaad_test_applydb",
+          [
+            "CONNECT",
+            "TEMPORARY"
+          ]
+        ],
+        [
+          "user2@example.com",
+          "azpgaad_test_applydb",
+          [
+            "CONNECT",
+            "CREATE",
+            "TEMPORARY"
+          ]
+        ],
+        [
+          "user1@example.com",
+          "azpgaad_test_applydb",
+          [
+            "CONNECT",
+            "CREATE",
+            "TEMPORARY"
+          ]
+        ],
+        [
+          "pgqs_secure_reader",
+          "azpgaad_test_applydb",
+          [
+            "CONNECT",
+            "TEMPORARY"
+          ]
+        ],
+        [
+          "public",
+          "azpgaad_test_applydb",
+          [
+            "CONNECT",
+            "TEMPORARY"
+          ]
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select r.name as role, n.nspname as schema, x.privs as privileges\nfrom unnest($1::text[]) with ordinality r(name, ord)\ncross join pg_namespace n\ncross join lateral (select array_agg(p.p order by p.ord) privs\n                    from unnest(array['USAGE', 'CREATE']) with ordinality p(p, ord)\n                    where has_schema_privilege(r.name, n.oid, p.p)) x\nwhere (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron')) and x.privs is not null\norder by r.ord, n.nspname",
+    "args": [
+      [
+        "azpgaad_test_ap1",
+        "azpgaad_test_ap2",
+        "user2@example.com",
+        "user1@example.com",
+        "pgqs_secure_reader",
+        "public"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "role",
+        "schema",
+        "privileges"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_ap1",
+          "public",
+          [
+            "USAGE",
+            "CREATE"
+          ]
+        ],
+        [
+          "azpgaad_test_ap1",
+          "sales",
+          [
+            "USAGE",
+            "CREATE"
+          ]
+        ],
+        [
+          "azpgaad_test_ap2",
+          "public",
+          [
+            "USAGE"
+          ]
+        ],
+        [
+          "azpgaad_test_ap2",
+          "sales",
+          [
+            "USAGE"
+          ]
+        ],
+        [
+          "user2@example.com",
+          "public",
+          [
+            "USAGE",
+            "CREATE"
+          ]
+        ],
+        [
+          "user2@example.com",
+          "sales",
+          [
+            "USAGE",
+            "CREATE"
+          ]
+        ],
+        [
+          "user1@example.com",
+          "public",
+          [
+            "USAGE",
+            "CREATE"
+          ]
+        ],
+        [
+          "user1@example.com",
+          "sales",
+          [
+            "USAGE",
+            "CREATE"
+          ]
+        ],
+        [
+          "pgqs_secure_reader",
+          "public",
+          [
+            "USAGE"
+          ]
+        ],
+        [
+          "public",
+          "public",
+          [
+            "USAGE"
+          ]
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select pg_get_userbyid(d.defaclrole) as owner, n.nspname as schema,\n  case d.defaclobjtype when 'r' then 'tables' when 'S' then 'sequences' when 'f' then 'functions'\n                       when 'T' then 'types' when 'n' then 'schemas' end as objecttype,\n  g.grantee, a.privilege_type as privilege\nfrom pg_default_acl d\nleft join pg_namespace n on n.oid = d.defaclnamespace\ncross join lateral aclexplode(d.defaclacl) a\ncross join lateral (select case when a.grantee = 0 then 'public' else pg_get_userbyid(a.grantee) end grantee) g\nwhere cardinality($1::text[]) = 0 or g.grantee = any($1::text[])\norder by 1, 2, d.defaclobjtype, g.grantee, a.privilege_type",
+    "args": [
+      []
+    ],
+    "result": {
+      "columns": [
+        "owner",
+        "schema",
+        "objecttype",
+        "grantee",
+        "privilege"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_ap1",
+          "sales",
+          "sequences",
+          "azpgaad_test_ap2",
+          "USAGE"
+        ],
+        [
+          "azpgaad_test_ap1",
+          null,
+          "tables",
+          "azpgaad_test_ap1",
+          "DELETE"
+        ],
+        [
+          "azpgaad_test_ap1",
+          null,
+          "tables",
+          "azpgaad_test_ap1",
+          "INSERT"
+        ],
+        [
+          "azpgaad_test_ap1",
+          null,
+          "tables",
+          "azpgaad_test_ap1",
+          "MAINTAIN"
+        ],
+        [
+          "azpgaad_test_ap1",
+          null,
+          "tables",
+          "azpgaad_test_ap1",
+          "REFERENCES"
+        ],
+        [
+          "azpgaad_test_ap1",
+          null,
+          "tables",
+          "azpgaad_test_ap1",
+          "SELECT"
+        ],
+        [
+          "azpgaad_test_ap1",
+          null,
+          "tables",
+          "azpgaad_test_ap1",
+          "TRIGGER"
+        ],
+        [
+          "azpgaad_test_ap1",
+          null,
+          "tables",
+          "azpgaad_test_ap1",
+          "TRUNCATE"
+        ],
+        [
+          "azpgaad_test_ap1",
+          null,
+          "tables",
+          "azpgaad_test_ap1",
+          "UPDATE"
+        ],
+        [
+          "azpgaad_test_ap1",
+          null,
+          "tables",
+          "azpgaad_test_ap2",
+          "INSERT"
+        ],
+        [
+          "azpgaad_test_ap1",
+          null,
+          "tables",
+          "azpgaad_test_ap2",
+          "SELECT"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "postgres",
     "op": "connect",
     "version": 180007
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select current_setting('server_version') as version,\n  current_setting('server_version_num')::int as versionnum,\n  version() as versionstring,\n  current_user as currentuser,\n  session_user as sessionuser,\n  current_database() as database,\n  (select e.extversion from pg_extension e where e.extname = 'pgaadauth') as pgaadauthversion",
+    "result": {
+      "columns": [
+        "version",
+        "versionnum",
+        "versionstring",
+        "currentuser",
+        "sessionuser",
+        "database",
+        "pgaadauthversion"
+      ],
+      "rows": [
+        [
+          "18.7",
+          180007,
+          "PostgreSQL 18.7 on x86_64-pc-linux-gnu, compiled by gcc (GCC) 13.2.0, 64-bit",
+          "user1@example.com",
+          "user1@example.com",
+          "postgres",
+          "1.16"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select d.datname as name, pg_get_userbyid(d.datdba) as owner\nfrom pg_database d\nwhere not d.datistemplate\norder by d.datname",
+    "result": {
+      "columns": [
+        "name",
+        "owner"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_applydb",
+          "azpgaad_test_ap1"
+        ],
+        [
+          "azure_maintenance",
+          "azuresu"
+        ],
+        [
+          "azure_sys",
+          "azuresu"
+        ],
+        [
+          "postgres",
+          "azure_pg_admin"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "connect",
+    "version": 180007
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select n.nspname as name, pg_get_userbyid(n.nspowner) as owner\nfrom pg_namespace n\nwhere $1::boolean or (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\norder by n.nspname",
+    "args": [
+      false
+    ],
+    "result": {
+      "columns": [
+        "name",
+        "owner"
+      ],
+      "rows": [
+        [
+          "public",
+          "azure_pg_admin"
+        ],
+        [
+          "sales",
+          "azpgaad_test_ap1"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select t.rolname as name, t.principaltype as type, t.objectid, t.tenantid,\n  t.ismfa = 1 as ismfa, t.isadmin = 1 as isadmin\nfrom pg_catalog.pgaadauth_list_principals(false) t\nwhere (not $1::boolean or t.rolname <> current_user)\n  and not (t.rolname = any($2::text[]))\norder by t.rolname",
+    "args": [
+      false,
+      []
+    ],
+    "result": {
+      "columns": [
+        "name",
+        "type",
+        "objectid",
+        "tenantid",
+        "ismfa",
+        "isadmin"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_ap1",
+          "user",
+          "aaaaaaaa-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          false
+        ],
+        [
+          "azpgaad_test_ap2",
+          "user",
+          "aaaaaaaa-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          false
+        ],
+        [
+          "user2@example.com",
+          "user",
+          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          true
+        ],
+        [
+          "user1@example.com",
+          "user",
+          "aaaaaaaa-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select r.rolname as rolename,\n  r.rolcanlogin as canlogin, r.rolcreaterole as createrole, r.rolcreatedb as createdb,\n  r.rolinherit as inherit,\n  (select array_agg(distinct m.rolname::text order by m.rolname::text)\n   from pg_auth_members am join pg_roles m on m.oid = am.roleid\n   where am.member = r.oid) as memberof,\n  (select json_agg(json_build_object(\n            'role', m.rolname,\n            'admin', am.admin_option,\n            'inherit', coalesce((to_jsonb(am) ->> 'inherit_option')::boolean, r.rolinherit),\n            'set', coalesce((to_jsonb(am) ->> 'set_option')::boolean, true),\n            'grantor', pg_get_userbyid(am.grantor))\n          order by m.rolname, pg_get_userbyid(am.grantor))\n   from pg_auth_members am join pg_roles m on m.oid = am.roleid\n   where am.member = r.oid) as memberships,\n  case when $2::text is null then null else\n    (select array_agg(p.p order by p.ord)\n     from unnest(array['CONNECT', 'CREATE', 'TEMPORARY']) with ordinality p(p, ord)\n     where has_database_privilege(r.oid, $2::text, p.p)) end as dbprivileges,\n  a.rolname as aadname, a.principaltype as aadtype, a.objectid as aadobjectid,\n  a.tenantid as aadtenantid, a.isadmin = 1 as aadisadmin\nfrom pg_roles r\nleft join pg_catalog.pgaadauth_list_principals(false) a on a.rolname = r.rolname\nwhere $1::boolean or (not starts_with(r.rolname, 'pg_') and not starts_with(r.rolname, 'azure') and r.rolname <> 'replication')\norder by r.rolname",
+    "args": [
+      false,
+      "azpgaad_test_applydb"
+    ],
+    "result": {
+      "columns": [
+        "rolename",
+        "canlogin",
+        "createrole",
+        "createdb",
+        "inherit",
+        "memberof",
+        "memberships",
+        "dbprivileges",
+        "aadname",
+        "aadtype",
+        "aadobjectid",
+        "aadtenantid",
+        "aadisadmin"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_ap1",
+          true,
+          false,
+          false,
+          true,
+          null,
+          null,
+          [
+            "CONNECT",
+            "CREATE",
+            "TEMPORARY"
+          ],
+          "azpgaad_test_ap1",
+          "user",
+          "aaaaaaaa-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false
+        ],
+        [
+          "azpgaad_test_ap2",
+          true,
+          false,
+          false,
+          true,
+          null,
+          null,
+          [
+            "CONNECT",
+            "TEMPORARY"
+          ],
+          "azpgaad_test_ap2",
+          "user",
+          "aaaaaaaa-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false
+        ],
+        [
+          "user2@example.com",
+          true,
+          true,
+          true,
+          true,
+          [
+            "azure_pg_admin"
+          ],
+          [
+            {
+              "admin": true,
+              "grantor": "azuresu",
+              "inherit": true,
+              "role": "azure_pg_admin",
+              "set": true
+            }
+          ],
+          [
+            "CONNECT",
+            "CREATE",
+            "TEMPORARY"
+          ],
+          "user2@example.com",
+          "user",
+          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          true
+        ],
+        [
+          "user1@example.com",
+          true,
+          true,
+          true,
+          true,
+          [
+            "azpgaad_test_ap1",
+            "azpgaad_test_ap2",
+            "azure_pg_admin"
+          ],
+          [
+            {
+              "admin": true,
+              "grantor": "azuresu",
+              "inherit": false,
+              "role": "azpgaad_test_ap1",
+              "set": false
+            },
+            {
+              "admin": true,
+              "grantor": "azuresu",
+              "inherit": false,
+              "role": "azpgaad_test_ap2",
+              "set": false
+            },
+            {
+              "admin": true,
+              "grantor": "azuresu",
+              "inherit": true,
+              "role": "azure_pg_admin",
+              "set": true
+            }
+          ],
+          [
+            "CONNECT",
+            "CREATE",
+            "TEMPORARY"
+          ],
+          "user1@example.com",
+          "user",
+          "aaaaaaaa-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          true
+        ],
+        [
+          "pgqs_secure_reader",
+          false,
+          false,
+          false,
+          true,
+          null,
+          null,
+          [
+            "CONNECT",
+            "TEMPORARY"
+          ],
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      ]
+    }
   },
   {
     "db": "azpgaad_test_applydb",

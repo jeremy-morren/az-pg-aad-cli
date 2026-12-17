@@ -146,7 +146,7 @@ Commands that change something print:
 | `role create` | `{dryRun, principals: [{name, oid, action}]}`, where `action` is `created`, `exists`, `relabelled` or `recreated`. |
 | `owner reassign` | `{dryRun, database, to, reassigned, statements}`: `reassigned` counts objects per schema and type (the database itself under `(database)`). |
 | `apply` | the diff: an array of `{op, principal, database, what, sql}` in execution order. `op` is `+` (create or grant), `-` (revoke or drop) or `~` (relabel, recreate, owner change or temporary membership); `database` is only present for statements that don't run in `postgres`. |
-| `report` | `{server, principals, roles, privileges}`: `server info`, `principal list`, `role list --database D`, and with `--database`, `privileges` = `{database, schema, default}` as `privileges list --level db|schema|default`. |
+| `report` | `{server, databases, schemas, principals, roles, privileges}`: `server info`, every database and its owner (`db list`), `principal list` and `role list --database D`; with `--database`, also that database's `schemas` (`schema list`, with owners) and `privileges` = `{database, schema, default}` as `privileges list --level db|schema|default`. |
 
 ### Exit codes
 
@@ -219,7 +219,7 @@ Version differences azpgaad warns about:
   - `schemas`: a schema name, or `"*"` for every non-system schema (at the time of the run), to `USAGE`, `CREATE` or `ALL`. Named schemas must exist. Schemas the principal owns are skipped, and so are [Azure-managed schemas](#permissions-and-postgresql-versions) unless named.
   - `defaultPrivileges`: what the principal gets on objects that the `forRoles` (required) create later: `on` is `tables`, `sequences` or `functions`, `privileges` as for `default-privileges grant`, and optional `schemas` (without it, every schema, including ones created later). Name the identity that runs migrations, not the administrator.
   - Leaving `schemas` or `defaultPrivileges` out leaves them alone; `{}` or `[]` means "none" (so `--prune` revokes them).
-- **databases** at the top: `owner` makes that role the owner of the database and everything in its non-system schemas (as `owner reassign`), before privileges are granted there.
+- **databases** at the top: `owner` makes that role the owner of the database and everything in its non-system schemas (as `owner reassign`), before privileges are granted there. Objects owned by `azure*` roles keep their owner: a database an `azure*` role owns (such as `postgres` on Azure) isn't transferred (`apply` says so), so list the database privileges the new owner needs there (e.g. `CONNECT`, `CREATE`) and they're granted. Use `owner list --database D` to see who owns what.
 
 **Normalization**: privilege names are case-insensitive, `TEMP` means `TEMPORARY`, `ALL PRIVILEGES` means `ALL`, `ALL` expands to every privilege of its kind, duplicate privileges, roles and `forRoles` are removed, and object IDs are accepted in any .NET `Guid` format. Unknown fields are an error. No need to pre-process the spec with jq.
 
@@ -293,16 +293,16 @@ Flags written as `--name`/`--names` come in singular/plural pairs (one raw value
 | `azpgaad login` | Authenticates (`--azure`, or `--pg-username` with the password from `PGPASSWORD`, `--pg-pass-env-var VAR` or a prompt), connects once to check, and writes the token file. Options: `--server`, `--port`, `--database`, `--sslmode`, `--sslrootcert`, `--username`. |
 | `azpgaad login show` | Shows the token file's settings (or the `PGAADSERVER` ones), and for `--azure` the token's expiry. Never shows the token or password, and doesn't contact the server. |
 | `azpgaad server info` | Shows the server version (`version`, `versionNum`, `major`, `minor`, `versionString`), the current and session user, the database, and the `pgaadauth` extension version. |
-| `azpgaad report` | `server info`, `principal list` and `role list` in one JSON object; `--database D` adds the privileges there. `--include-builtin`, `--all-roles`. |
+| `azpgaad report` | `server info`, database owners, `principal list` and `role list` in one JSON object; `--database D` adds its schemas (with owners) and the privileges there. `--include-builtin`, `--all-roles`. |
 | `azpgaad db list` | Lists databases and their owners. `--with-schemas` adds each database's schemas; `--all-schemas` includes system schemas. |
-| `azpgaad schema list` | Lists the schemas in `--database` and their owners. System schemas (`pg_*`, `information_schema`, `cron`) only with `--all-schemas`. |
+| `azpgaad schema list` | Lists the schemas in `--database`, their owners, and `azureManaged` (schemas Azure manages, such as `pgbouncer`). System schemas (`pg_*`, `information_schema`, `cron`) only with `--all-schemas`. |
 
 ### Microsoft Entra principals and roles
 
 | Command | What it does |
 |---|---|
 | `azpgaad principal list` | Lists the roles mapped to Microsoft Entra objects (`pgaadauth_list_principals`): name, type, object ID, tenant ID, `isMfa`, `isAdmin`. `--exclude-self` and `--exclude-name`/`--exclude-names` leave principals out. Built-in principals (names starting with `aad_`) only with `--include-builtin`. |
-| `azpgaad role list` | Lists all roles with their memberships and Entra details (`aad` is `null` for non-Entra roles). `--database D` adds which of `CONNECT`, `CREATE`, `TEMPORARY` each role has there. System roles only with `--all`. |
+| `azpgaad role list` | Lists all roles with their attributes (`canLogin`, `createRole`, `createDb`, `inherit`), memberships and Entra details (`aad` is `null` for non-Entra roles). `memberships` details each grant: `{role, admin, inherit, set, grantor}`; on PostgreSQL 16+ it shows, for example, that an administrator holds the roles it created with `admin` only, so it can't act as them without joining them. `--database D` adds which of `CONNECT`, `CREATE`, `TEMPORARY` each role has there. System roles only with `--all`. |
 | `azpgaad role create` | Creates Entra roles from object IDs: `--name`, `--oid`, `--type user\|group\|service`, `--admin`, `--mfa`, or many at once with `--principals` (one transaction). The server validates every object ID. `--if-not-exists` skips roles that already exist with the same object ID; `--on-conflict relabel` handles a role whose object ID changed (e.g. a managed identity deleted and recreated under the same name), keeping its privileges; `--on-conflict recreate` drops and recreates it. |
 | `azpgaad role enable-oid` | Maps existing roles to Entra objects by setting the `pgaadauth` security label. |
 | `azpgaad role drop` | Drops roles by `--name`/`--names` or object ID (`--oid`/`--oids`), in one statement. Asks for confirmation unless `--yes`. |

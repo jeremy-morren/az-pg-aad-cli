@@ -223,13 +223,15 @@ func TestEchoFile(t *testing.T) {
 
 func TestReport(t *testing.T) {
 	entries := append(serverInfoReplay().Remaining(),
+		recorder.Entry{DB: "postgres", Op: "query", SQL: sqlDatabases,
+			Result: json.RawMessage(`{"columns":["name","owner"],"rows":[["appdb","mig"],["postgres","azure_pg_admin"]]}`)},
 		recorder.Entry{DB: "postgres", Op: "query", SQL: sqlPrincipals, Args: json.RawMessage(`[false,[]]`),
 			Result: json.RawMessage(`{"columns":["name","type","objectid","tenantid","ismfa","isadmin"],"rows":[["app","service","o","t",false,false],["aad_x","user","o","t",false,false]]}`)},
 		recorder.Entry{DB: "postgres", Op: "query", SQL: sqlRoles, Args: json.RawMessage(`[false,null]`),
 			Result: json.RawMessage(`{"columns":["rolename","memberof","dbprivileges","aadname","aadtype","aadobjectid","aadtenantid","aadisadmin"],"rows":[["app",null,null,"app","service","o","t",false]]}`)},
 	)
-	code, out, errs := runReplay(t, entries, "report", "--output", "jsonc", "--query", "{major: server.major, principals: principals[].name, roles: roles[].roleName}")
-	if want := `{"major":16,"principals":["app"],"roles":["app"]}` + "\n"; code != ExitOK || out != want {
+	code, out, errs := runReplay(t, entries, "report", "--output", "jsonc", "--query", "{major: server.major, owners: databases[].owner, principals: principals[].name, roles: roles[].roleName}")
+	if want := `{"major":16,"owners":["mig","azure_pg_admin"],"principals":["app"],"roles":["app"]}` + "\n"; code != ExitOK || out != want {
 		t.Fatalf("exit %d out %q err %s", code, out, errs)
 	}
 }
@@ -306,5 +308,41 @@ REVOKE ALL ON SCHEMA "app" FROM "gone"`
 		"--dry-run", "--output", "jsonc", "--query", "statements")
 	if want := `["GRANT USAGE ON SCHEMA \"app\" TO \"x\"","GRANT USAGE ON SCHEMA \"public\" TO \"x\""]` + "\n"; code != ExitOK || out != want {
 		t.Fatalf("exit %d out %q err %s", code, out, errs)
+	}
+}
+
+// A database an azure* role owns keeps its owner, so the spec's "owner" still gets the
+// database privileges the spec lists (and --prune keeps them); a database that is
+// transferred doesn't need them.
+func TestOwnerOfAzureManagedDatabase(t *testing.T) {
+	spec, err := parseApplySpec([]byte(`{"principals":[
+		{"name":"pipe","oid":"` + testOID + `","type":"service","databases":{"postgres":["CONNECT","CREATE"],"app":["CONNECT","CREATE"]}}],
+		"databases":{"postgres":{"owner":"pipe"},"app":{"owner":"pipe"}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	st := &applyState{currentUser: "admin", entra: map[string]entraPrincipal{"pipe": {Name: "pipe"}},
+		entraNames: []string{"pipe"}, roles: map[string]*string{"pipe": func() *string { s := testOID; return &s }()},
+		memberOf: map[string][]string{},
+		dbPrivs:  map[string]map[string][]string{"pipe": {"postgres": {"CONNECT"}, "app": {"CONNECT"}}},
+		dbOwners: map[string]string{"postgres": "azure_pg_admin", "app": "admin"}}
+	var out, errb bytes.Buffer
+	plan, err := testApp(&out, &errb, "").planApply(spec, st, "drop", "error", nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var lines []string
+	for _, c := range plan.changes {
+		lines = append(lines, c.SQL)
+	}
+	// postgres: CREATE granted, CONNECT kept. app: pipe will own it, so nothing is granted,
+	// and its explicit CONNECT is left alone (not revoked before the transfer).
+	want := `GRANT CREATE ON DATABASE "postgres" TO "pipe"`
+	if got := strings.Join(lines, "\n"); got != want {
+		t.Fatalf("got:\n%s\nwant:\n%s", got, want)
+	}
+	if !strings.Contains(errb.String(), "database postgres is owned by azure_pg_admin (Azure-managed), so it keeps that owner") ||
+		strings.Contains(errb.String(), "database app") {
+		t.Fatalf("stderr: %s", errb.String())
 	}
 }

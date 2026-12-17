@@ -27,11 +27,25 @@ func (a *App) roleCommand() *cobra.Command {
 
 // roleInfo is one role in 'role list'.
 type roleInfo struct {
-	RoleName     string   `json:"roleName"`
-	MemberOf     []string `json:"memberOf"`
-	DBPrivileges []string `json:"dbPrivileges"`
-	Database     *string  `json:"database"`
-	AAD          *aadInfo `json:"aad"`
+	RoleName     string       `json:"roleName"`
+	CanLogin     bool         `json:"canLogin"`
+	CreateRole   bool         `json:"createRole"`
+	CreateDB     bool         `json:"createDb"`
+	Inherit      bool         `json:"inherit"`
+	MemberOf     []string     `json:"memberOf"`
+	Memberships  []membership `json:"memberships"`
+	DBPrivileges []string     `json:"dbPrivileges"`
+	Database     *string      `json:"database"`
+	AAD          *aadInfo     `json:"aad"`
+}
+
+// membership is one grant of role membership (see sqlRoles).
+type membership struct {
+	Role    string `json:"role"`
+	Admin   bool   `json:"admin"`
+	Inherit bool   `json:"inherit"`
+	Set     bool   `json:"set"`
+	Grantor string `json:"grantor"`
 }
 
 type aadInfo struct {
@@ -44,7 +58,15 @@ type aadInfo struct {
 
 const docRoleFields = `Fields:
   roleName      the role
+  canLogin, createRole, createDb, inherit
+                its LOGIN, CREATEROLE, CREATEDB and INHERIT attributes
   memberOf      the roles it is a member of (null if none)
+  memberships   each grant of those memberships (null if none): {role, admin (it can grant
+                the role to others), inherit (it has the role's privileges), set (it may
+                SET ROLE to it), grantor}. On PostgreSQL 16+ a role can hold the same
+                membership from several grantors, e.g. a CREATEROLE user gets only admin
+                on the roles it creates. Before 16, inherit is the role's INHERIT attribute
+                and set is always true.
   dbPrivileges  with --database: which of CONNECT, CREATE, TEMPORARY it has there,
                 including through membership and PUBLIC (null if none, or without --database)
   database      the --database the dbPrivileges are for (null without it)
@@ -64,21 +86,27 @@ func (a *App) roleList(ctx context.Context, all bool, database string) ([]roleIn
 		db = &database
 	}
 	var rows []struct {
-		RoleName     string   `json:"roleName"`
-		MemberOf     []string `json:"memberOf"`
-		DBPrivileges []string `json:"dbPrivileges"`
-		AADName      *string  `json:"aadName"`
-		AADType      string   `json:"aadType"`
-		AADObjectID  string   `json:"aadObjectId"`
-		AADTenantID  string   `json:"aadTenantId"`
-		AADIsAdmin   bool     `json:"aadIsAdmin"`
+		RoleName     string       `json:"roleName"`
+		CanLogin     bool         `json:"canLogin"`
+		CreateRole   bool         `json:"createRole"`
+		CreateDB     bool         `json:"createDb"`
+		Inherit      bool         `json:"inherit"`
+		MemberOf     []string     `json:"memberOf"`
+		Memberships  []membership `json:"memberships"`
+		DBPrivileges []string     `json:"dbPrivileges"`
+		AADName      *string      `json:"aadName"`
+		AADType      string       `json:"aadType"`
+		AADObjectID  string       `json:"aadObjectId"`
+		AADTenantID  string       `json:"aadTenantId"`
+		AADIsAdmin   bool         `json:"aadIsAdmin"`
 	}
 	if err := queryInto(ctx, s, &rows, sqlRoles, all, db); err != nil {
 		return nil, err
 	}
 	out := make([]roleInfo, 0, len(rows))
 	for _, r := range rows {
-		ri := roleInfo{RoleName: r.RoleName, MemberOf: r.MemberOf, DBPrivileges: r.DBPrivileges, Database: db}
+		ri := roleInfo{RoleName: r.RoleName, CanLogin: r.CanLogin, CreateRole: r.CreateRole, CreateDB: r.CreateDB,
+			Inherit: r.Inherit, MemberOf: r.MemberOf, Memberships: r.Memberships, DBPrivileges: r.DBPrivileges, Database: db}
 		if r.AADName != nil {
 			ri.AAD = &aadInfo{*r.AADName, r.AADType, r.AADObjectID, r.AADTenantID, r.AADIsAdmin}
 		}

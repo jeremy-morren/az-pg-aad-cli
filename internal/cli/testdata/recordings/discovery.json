@@ -1,7 +1,8 @@
 [
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -19,20 +20,21 @@
       ],
       "rows": [
         [
-          "18.6",
-          180006,
-          "PostgreSQL 18.6 on x86_64-pc-linux-gnu, compiled by gcc (GCC) 13.2.0, 64-bit",
+          "18.7",
+          180007,
+          "PostgreSQL 18.7 on x86_64-pc-linux-gnu, compiled by gcc (GCC) 13.2.0, 64-bit",
           "user1@example.com",
           "user1@example.com",
           "postgres",
-          "1.13"
+          "1.16"
         ]
       ]
     }
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -50,20 +52,21 @@
       ],
       "rows": [
         [
-          "18.6",
-          180006,
-          "PostgreSQL 18.6 on x86_64-pc-linux-gnu, compiled by gcc (GCC) 13.2.0, 64-bit",
+          "18.7",
+          180007,
+          "PostgreSQL 18.7 on x86_64-pc-linux-gnu, compiled by gcc (GCC) 13.2.0, 64-bit",
           "user1@example.com",
           "user1@example.com",
           "postgres",
-          "1.13"
+          "1.16"
         ]
       ]
     }
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -92,7 +95,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -108,6 +112,10 @@
       ],
       "rows": [
         [
+          "pgbouncer",
+          "azuresu"
+        ],
+        [
           "public",
           "azure_pg_admin"
         ]
@@ -116,7 +124,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -137,9 +146,17 @@
       ],
       "rows": [
         [
-          "user1@example.com",
+          "user2@example.com",
           "user",
           "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          true
+        ],
+        [
+          "user1@example.com",
+          "user",
+          "ffffffff-0000-0000-0000-000000000003",
           "ffffffff-0000-0000-0000-000000000002",
           false,
           true
@@ -149,7 +166,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -170,17 +188,27 @@
         "ismfa",
         "isadmin"
       ],
-      "rows": []
+      "rows": [
+        [
+          "user2@example.com",
+          "user",
+          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          true
+        ]
+      ]
     }
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
     "op": "query",
-    "sql": "select r.rolname as rolename,\n  (select array_agg(m.rolname::text order by m.rolname)\n   from pg_auth_members am join pg_roles m on m.oid = am.roleid\n   where am.member = r.oid) as memberof,\n  case when $2::text is null then null else\n    (select array_agg(p.p order by p.ord)\n     from unnest(array['CONNECT', 'CREATE', 'TEMPORARY']) with ordinality p(p, ord)\n     where has_database_privilege(r.oid, $2::text, p.p)) end as dbprivileges,\n  a.rolname as aadname, a.principaltype as aadtype, a.objectid as aadobjectid,\n  a.tenantid as aadtenantid, a.isadmin = 1 as aadisadmin\nfrom pg_roles r\nleft join pg_catalog.pgaadauth_list_principals(false) a on a.rolname = r.rolname\nwhere $1::boolean or (not starts_with(r.rolname, 'pg_') and not starts_with(r.rolname, 'azure') and r.rolname <> 'replication')\norder by r.rolname",
+    "sql": "select r.rolname as rolename,\n  r.rolcanlogin as canlogin, r.rolcreaterole as createrole, r.rolcreatedb as createdb,\n  r.rolinherit as inherit,\n  (select array_agg(distinct m.rolname::text order by m.rolname::text)\n   from pg_auth_members am join pg_roles m on m.oid = am.roleid\n   where am.member = r.oid) as memberof,\n  (select json_agg(json_build_object(\n            'role', m.rolname,\n            'admin', am.admin_option,\n            'inherit', coalesce((to_jsonb(am) ->> 'inherit_option')::boolean, r.rolinherit),\n            'set', coalesce((to_jsonb(am) ->> 'set_option')::boolean, true),\n            'grantor', pg_get_userbyid(am.grantor))\n          order by m.rolname, pg_get_userbyid(am.grantor))\n   from pg_auth_members am join pg_roles m on m.oid = am.roleid\n   where am.member = r.oid) as memberships,\n  case when $2::text is null then null else\n    (select array_agg(p.p order by p.ord)\n     from unnest(array['CONNECT', 'CREATE', 'TEMPORARY']) with ordinality p(p, ord)\n     where has_database_privilege(r.oid, $2::text, p.p)) end as dbprivileges,\n  a.rolname as aadname, a.principaltype as aadtype, a.objectid as aadobjectid,\n  a.tenantid as aadtenantid, a.isadmin = 1 as aadisadmin\nfrom pg_roles r\nleft join pg_catalog.pgaadauth_list_principals(false) a on a.rolname = r.rolname\nwhere $1::boolean or (not starts_with(r.rolname, 'pg_') and not starts_with(r.rolname, 'azure') and r.rolname <> 'replication')\norder by r.rolname",
     "args": [
       true,
       null
@@ -188,7 +216,12 @@
     "result": {
       "columns": [
         "rolename",
+        "canlogin",
+        "createrole",
+        "createdb",
+        "inherit",
         "memberof",
+        "memberships",
         "dbprivileges",
         "aadname",
         "aadtype",
@@ -199,6 +232,10 @@
       "rows": [
         [
           "azure_pg_admin",
+          false,
+          false,
+          false,
+          true,
           [
             "pg_checkpoint",
             "pg_create_subscription",
@@ -213,6 +250,92 @@
             "pg_use_reserved_connections",
             "pg_write_all_data"
           ],
+          [
+            {
+              "admin": true,
+              "grantor": "azuresu",
+              "inherit": true,
+              "role": "pg_checkpoint",
+              "set": true
+            },
+            {
+              "admin": true,
+              "grantor": "azuresu",
+              "inherit": true,
+              "role": "pg_create_subscription",
+              "set": true
+            },
+            {
+              "admin": true,
+              "grantor": "azuresu",
+              "inherit": true,
+              "role": "pg_maintain",
+              "set": true
+            },
+            {
+              "admin": true,
+              "grantor": "azuresu",
+              "inherit": true,
+              "role": "pg_monitor",
+              "set": true
+            },
+            {
+              "admin": true,
+              "grantor": "azuresu",
+              "inherit": true,
+              "role": "pg_read_all_data",
+              "set": true
+            },
+            {
+              "admin": true,
+              "grantor": "azuresu",
+              "inherit": true,
+              "role": "pg_read_all_settings",
+              "set": true
+            },
+            {
+              "admin": true,
+              "grantor": "azuresu",
+              "inherit": true,
+              "role": "pg_read_all_stats",
+              "set": true
+            },
+            {
+              "admin": true,
+              "grantor": "azuresu",
+              "inherit": true,
+              "role": "pg_signal_autovacuum_worker",
+              "set": true
+            },
+            {
+              "admin": true,
+              "grantor": "azuresu",
+              "inherit": true,
+              "role": "pg_signal_backend",
+              "set": true
+            },
+            {
+              "admin": true,
+              "grantor": "azuresu",
+              "inherit": true,
+              "role": "pg_stat_scan_tables",
+              "set": true
+            },
+            {
+              "admin": true,
+              "grantor": "azuresu",
+              "inherit": true,
+              "role": "pg_use_reserved_connections",
+              "set": true
+            },
+            {
+              "admin": true,
+              "grantor": "azuresu",
+              "inherit": true,
+              "role": "pg_write_all_data",
+              "set": true
+            }
+          ],
           null,
           null,
           null,
@@ -222,6 +345,11 @@
         ],
         [
           "azuresu",
+          true,
+          true,
+          true,
+          true,
+          null,
           null,
           null,
           null,
@@ -231,19 +359,62 @@
           null
         ],
         [
-          "user1@example.com",
+          "user2@example.com",
+          true,
+          true,
+          true,
+          true,
           [
             "azure_pg_admin"
           ],
+          [
+            {
+              "admin": true,
+              "grantor": "azuresu",
+              "inherit": true,
+              "role": "azure_pg_admin",
+              "set": true
+            }
+          ],
           null,
-          "user1@example.com",
+          "user2@example.com",
           "user",
           "ffffffff-0000-0000-0000-000000000001",
           "ffffffff-0000-0000-0000-000000000002",
           true
         ],
         [
+          "user1@example.com",
+          true,
+          true,
+          true,
+          true,
+          [
+            "azure_pg_admin"
+          ],
+          [
+            {
+              "admin": true,
+              "grantor": "azuresu",
+              "inherit": true,
+              "role": "azure_pg_admin",
+              "set": true
+            }
+          ],
+          null,
+          "user1@example.com",
+          "user",
+          "ffffffff-0000-0000-0000-000000000003",
+          "ffffffff-0000-0000-0000-000000000002",
+          true
+        ],
+        [
           "pg_checkpoint",
+          false,
+          false,
+          false,
+          true,
+          null,
           null,
           null,
           null,
@@ -254,6 +425,11 @@
         ],
         [
           "pg_create_subscription",
+          false,
+          false,
+          false,
+          true,
+          null,
           null,
           null,
           null,
@@ -264,6 +440,11 @@
         ],
         [
           "pg_database_owner",
+          false,
+          false,
+          false,
+          true,
+          null,
           null,
           null,
           null,
@@ -274,6 +455,11 @@
         ],
         [
           "pg_execute_server_program",
+          false,
+          false,
+          false,
+          true,
+          null,
           null,
           null,
           null,
@@ -284,6 +470,11 @@
         ],
         [
           "pg_maintain",
+          false,
+          false,
+          false,
+          true,
+          null,
           null,
           null,
           null,
@@ -294,10 +485,37 @@
         ],
         [
           "pg_monitor",
+          false,
+          false,
+          false,
+          true,
           [
             "pg_read_all_settings",
             "pg_read_all_stats",
             "pg_stat_scan_tables"
+          ],
+          [
+            {
+              "admin": false,
+              "grantor": "azuresu",
+              "inherit": true,
+              "role": "pg_read_all_settings",
+              "set": true
+            },
+            {
+              "admin": false,
+              "grantor": "azuresu",
+              "inherit": true,
+              "role": "pg_read_all_stats",
+              "set": true
+            },
+            {
+              "admin": false,
+              "grantor": "azuresu",
+              "inherit": true,
+              "role": "pg_stat_scan_tables",
+              "set": true
+            }
           ],
           null,
           null,
@@ -308,6 +526,11 @@
         ],
         [
           "pg_read_all_data",
+          false,
+          false,
+          false,
+          true,
+          null,
           null,
           null,
           null,
@@ -318,6 +541,11 @@
         ],
         [
           "pg_read_all_settings",
+          false,
+          false,
+          false,
+          true,
+          null,
           null,
           null,
           null,
@@ -328,6 +556,11 @@
         ],
         [
           "pg_read_all_stats",
+          false,
+          false,
+          false,
+          true,
+          null,
           null,
           null,
           null,
@@ -338,6 +571,11 @@
         ],
         [
           "pg_read_server_files",
+          false,
+          false,
+          false,
+          true,
+          null,
           null,
           null,
           null,
@@ -348,6 +586,11 @@
         ],
         [
           "pg_signal_autovacuum_worker",
+          false,
+          false,
+          false,
+          true,
+          null,
           null,
           null,
           null,
@@ -358,6 +601,11 @@
         ],
         [
           "pg_signal_backend",
+          false,
+          false,
+          false,
+          true,
+          null,
           null,
           null,
           null,
@@ -368,6 +616,11 @@
         ],
         [
           "pg_stat_scan_tables",
+          false,
+          false,
+          false,
+          true,
+          null,
           null,
           null,
           null,
@@ -378,6 +631,11 @@
         ],
         [
           "pg_use_reserved_connections",
+          false,
+          false,
+          false,
+          true,
+          null,
           null,
           null,
           null,
@@ -388,6 +646,11 @@
         ],
         [
           "pg_write_all_data",
+          false,
+          false,
+          false,
+          true,
+          null,
           null,
           null,
           null,
@@ -398,6 +661,26 @@
         ],
         [
           "pg_write_server_files",
+          false,
+          false,
+          false,
+          true,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          "pgqs_secure_reader",
+          false,
+          false,
+          false,
+          true,
+          null,
           null,
           null,
           null,
@@ -408,8 +691,21 @@
         ],
         [
           "replication",
+          true,
+          false,
+          false,
+          true,
           [
             "pg_use_reserved_connections"
+          ],
+          [
+            {
+              "admin": false,
+              "grantor": "azuresu",
+              "inherit": true,
+              "role": "pg_use_reserved_connections",
+              "set": true
+            }
           ],
           null,
           null,
@@ -417,6 +713,617 @@
           null,
           null,
           null
+        ]
+      ]
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "connect",
+    "version": 180007
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select r.rolname as rolename,\n  r.rolcanlogin as canlogin, r.rolcreaterole as createrole, r.rolcreatedb as createdb,\n  r.rolinherit as inherit,\n  (select array_agg(distinct m.rolname::text order by m.rolname::text)\n   from pg_auth_members am join pg_roles m on m.oid = am.roleid\n   where am.member = r.oid) as memberof,\n  (select json_agg(json_build_object(\n            'role', m.rolname,\n            'admin', am.admin_option,\n            'inherit', coalesce((to_jsonb(am) ->> 'inherit_option')::boolean, r.rolinherit),\n            'set', coalesce((to_jsonb(am) ->> 'set_option')::boolean, true),\n            'grantor', pg_get_userbyid(am.grantor))\n          order by m.rolname, pg_get_userbyid(am.grantor))\n   from pg_auth_members am join pg_roles m on m.oid = am.roleid\n   where am.member = r.oid) as memberships,\n  case when $2::text is null then null else\n    (select array_agg(p.p order by p.ord)\n     from unnest(array['CONNECT', 'CREATE', 'TEMPORARY']) with ordinality p(p, ord)\n     where has_database_privilege(r.oid, $2::text, p.p)) end as dbprivileges,\n  a.rolname as aadname, a.principaltype as aadtype, a.objectid as aadobjectid,\n  a.tenantid as aadtenantid, a.isadmin = 1 as aadisadmin\nfrom pg_roles r\nleft join pg_catalog.pgaadauth_list_principals(false) a on a.rolname = r.rolname\nwhere $1::boolean or (not starts_with(r.rolname, 'pg_') and not starts_with(r.rolname, 'azure') and r.rolname <> 'replication')\norder by r.rolname",
+    "args": [
+      true,
+      null
+    ],
+    "result": {
+      "columns": [
+        "rolename",
+        "canlogin",
+        "createrole",
+        "createdb",
+        "inherit",
+        "memberof",
+        "memberships",
+        "dbprivileges",
+        "aadname",
+        "aadtype",
+        "aadobjectid",
+        "aadtenantid",
+        "aadisadmin"
+      ],
+      "rows": [
+        [
+          "azure_pg_admin",
+          false,
+          false,
+          false,
+          true,
+          [
+            "pg_checkpoint",
+            "pg_create_subscription",
+            "pg_maintain",
+            "pg_monitor",
+            "pg_read_all_data",
+            "pg_read_all_settings",
+            "pg_read_all_stats",
+            "pg_signal_autovacuum_worker",
+            "pg_signal_backend",
+            "pg_stat_scan_tables",
+            "pg_use_reserved_connections",
+            "pg_write_all_data"
+          ],
+          [
+            {
+              "admin": true,
+              "grantor": "azuresu",
+              "inherit": true,
+              "role": "pg_checkpoint",
+              "set": true
+            },
+            {
+              "admin": true,
+              "grantor": "azuresu",
+              "inherit": true,
+              "role": "pg_create_subscription",
+              "set": true
+            },
+            {
+              "admin": true,
+              "grantor": "azuresu",
+              "inherit": true,
+              "role": "pg_maintain",
+              "set": true
+            },
+            {
+              "admin": true,
+              "grantor": "azuresu",
+              "inherit": true,
+              "role": "pg_monitor",
+              "set": true
+            },
+            {
+              "admin": true,
+              "grantor": "azuresu",
+              "inherit": true,
+              "role": "pg_read_all_data",
+              "set": true
+            },
+            {
+              "admin": true,
+              "grantor": "azuresu",
+              "inherit": true,
+              "role": "pg_read_all_settings",
+              "set": true
+            },
+            {
+              "admin": true,
+              "grantor": "azuresu",
+              "inherit": true,
+              "role": "pg_read_all_stats",
+              "set": true
+            },
+            {
+              "admin": true,
+              "grantor": "azuresu",
+              "inherit": true,
+              "role": "pg_signal_autovacuum_worker",
+              "set": true
+            },
+            {
+              "admin": true,
+              "grantor": "azuresu",
+              "inherit": true,
+              "role": "pg_signal_backend",
+              "set": true
+            },
+            {
+              "admin": true,
+              "grantor": "azuresu",
+              "inherit": true,
+              "role": "pg_stat_scan_tables",
+              "set": true
+            },
+            {
+              "admin": true,
+              "grantor": "azuresu",
+              "inherit": true,
+              "role": "pg_use_reserved_connections",
+              "set": true
+            },
+            {
+              "admin": true,
+              "grantor": "azuresu",
+              "inherit": true,
+              "role": "pg_write_all_data",
+              "set": true
+            }
+          ],
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          "azuresu",
+          true,
+          true,
+          true,
+          true,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          "user2@example.com",
+          true,
+          true,
+          true,
+          true,
+          [
+            "azure_pg_admin"
+          ],
+          [
+            {
+              "admin": true,
+              "grantor": "azuresu",
+              "inherit": true,
+              "role": "azure_pg_admin",
+              "set": true
+            }
+          ],
+          null,
+          "user2@example.com",
+          "user",
+          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          true
+        ],
+        [
+          "user1@example.com",
+          true,
+          true,
+          true,
+          true,
+          [
+            "azure_pg_admin"
+          ],
+          [
+            {
+              "admin": true,
+              "grantor": "azuresu",
+              "inherit": true,
+              "role": "azure_pg_admin",
+              "set": true
+            }
+          ],
+          null,
+          "user1@example.com",
+          "user",
+          "ffffffff-0000-0000-0000-000000000003",
+          "ffffffff-0000-0000-0000-000000000002",
+          true
+        ],
+        [
+          "pg_checkpoint",
+          false,
+          false,
+          false,
+          true,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          "pg_create_subscription",
+          false,
+          false,
+          false,
+          true,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          "pg_database_owner",
+          false,
+          false,
+          false,
+          true,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          "pg_execute_server_program",
+          false,
+          false,
+          false,
+          true,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          "pg_maintain",
+          false,
+          false,
+          false,
+          true,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          "pg_monitor",
+          false,
+          false,
+          false,
+          true,
+          [
+            "pg_read_all_settings",
+            "pg_read_all_stats",
+            "pg_stat_scan_tables"
+          ],
+          [
+            {
+              "admin": false,
+              "grantor": "azuresu",
+              "inherit": true,
+              "role": "pg_read_all_settings",
+              "set": true
+            },
+            {
+              "admin": false,
+              "grantor": "azuresu",
+              "inherit": true,
+              "role": "pg_read_all_stats",
+              "set": true
+            },
+            {
+              "admin": false,
+              "grantor": "azuresu",
+              "inherit": true,
+              "role": "pg_stat_scan_tables",
+              "set": true
+            }
+          ],
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          "pg_read_all_data",
+          false,
+          false,
+          false,
+          true,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          "pg_read_all_settings",
+          false,
+          false,
+          false,
+          true,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          "pg_read_all_stats",
+          false,
+          false,
+          false,
+          true,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          "pg_read_server_files",
+          false,
+          false,
+          false,
+          true,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          "pg_signal_autovacuum_worker",
+          false,
+          false,
+          false,
+          true,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          "pg_signal_backend",
+          false,
+          false,
+          false,
+          true,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          "pg_stat_scan_tables",
+          false,
+          false,
+          false,
+          true,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          "pg_use_reserved_connections",
+          false,
+          false,
+          false,
+          true,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          "pg_write_all_data",
+          false,
+          false,
+          false,
+          true,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          "pg_write_server_files",
+          false,
+          false,
+          false,
+          true,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          "pgqs_secure_reader",
+          false,
+          false,
+          false,
+          true,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          "replication",
+          true,
+          false,
+          false,
+          true,
+          [
+            "pg_use_reserved_connections"
+          ],
+          [
+            {
+              "admin": false,
+              "grantor": "azuresu",
+              "inherit": true,
+              "role": "pg_use_reserved_connections",
+              "set": true
+            }
+          ],
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      ]
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "connect",
+    "version": 180007
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select n.nspname as name, pg_get_userbyid(n.nspowner) as owner\nfrom pg_namespace n\nwhere $1::boolean or (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\norder by n.nspname",
+    "args": [
+      false
+    ],
+    "result": {
+      "columns": [
+        "name",
+        "owner"
+      ],
+      "rows": [
+        [
+          "pgbouncer",
+          "azuresu"
+        ],
+        [
+          "public",
+          "azure_pg_admin"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "connect",
+    "version": 180007
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select n.nspname as name, pg_get_userbyid(n.nspowner) as owner\nfrom pg_namespace n\nwhere $1::boolean or (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\norder by n.nspname",
+    "args": [
+      false
+    ],
+    "result": {
+      "columns": [
+        "name",
+        "owner"
+      ],
+      "rows": [
+        [
+          "pgbouncer",
+          "azuresu"
+        ],
+        [
+          "public",
+          "azure_pg_admin"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select n.nspname as name, pg_get_userbyid(n.nspowner) as owner\nfrom pg_namespace n\nwhere $1::boolean or (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\norder by n.nspname",
+    "args": [
+      true
+    ],
+    "result": {
+      "columns": [
+        "name",
+        "owner"
+      ],
+      "rows": [
+        [
+          "information_schema",
+          "azuresu"
+        ],
+        [
+          "pg_catalog",
+          "azuresu"
+        ],
+        [
+          "pg_toast",
+          "azuresu"
+        ],
+        [
+          "pgbouncer",
+          "azuresu"
+        ],
+        [
+          "public",
+          "azure_pg_admin"
         ]
       ]
     }

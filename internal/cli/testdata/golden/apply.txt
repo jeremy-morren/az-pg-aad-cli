@@ -184,6 +184,25 @@ exit 0
   }
 ]
 
+$ azpgaad role list --query "[?roleName=='azpgaad_test_ap1'].{roleName: roleName, canLogin: canLogin, memberships: memberships}"
+exit 0
+--- stdout
+[
+  {
+    "canLogin": true,
+    "memberships": [
+      {
+        "admin": false,
+        "grantor": "azure_pg_admin",
+        "inherit": true,
+        "role": "pg_read_all_data",
+        "set": true
+      }
+    ],
+    "roleName": "azpgaad_test_ap1"
+  }
+]
+
 $ azpgaad apply --spec '{"principals":[{"name":"azpgaad_test_ap1","oid":"aaaaaaaa-0000-0000-0000-000000000001","type":"user","roles":["pg_write_all_data"],"databases":{"azpgaad_test_applydb":["CONNECT"]}},{"name":"azpgaad_test_ap3","oid":"aaaaaaaa-0000-0000-0000-000000000001","type":"user"}]}'
 exit 1
 --- stderr
@@ -710,6 +729,30 @@ exit 0
       ],
       "role": "azpgaad_test_ap2",
       "schema": "sales"
+    }
+  ]
+}
+
+$ azpgaad report --database azpgaad_test_applydb --query "{database: databases[?name=='azpgaad_test_applydb'], schemas: schemas}"
+exit 0
+--- stdout
+{
+  "database": [
+    {
+      "name": "azpgaad_test_applydb",
+      "owner": "azpgaad_test_ap1"
+    }
+  ],
+  "schemas": [
+    {
+      "azureManaged": false,
+      "name": "public",
+      "owner": "azure_pg_admin"
+    },
+    {
+      "azureManaged": false,
+      "name": "sales",
+      "owner": "azpgaad_test_ap1"
     }
   ]
 }

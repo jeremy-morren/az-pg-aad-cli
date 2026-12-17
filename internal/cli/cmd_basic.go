@@ -386,7 +386,8 @@ func (a *App) dbCommand() *cobra.Command {
 		Short: "List databases (optionally with their schemas)",
 		Long: `Lists the databases (not templates).
 
-Fields: name, owner. With --with-schemas also schemas (as 'schema list': name, owner) and
+Fields: name, owner. With --with-schemas also schemas (as 'schema list': name, owner,
+azureManaged) and
 error (why a database's schemas couldn't be read, e.g. no CONNECT; null otherwise).`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -405,7 +406,7 @@ error (why a database's schemas couldn't be read, e.g. no CONNECT; null otherwis
 			type dbWithSchemas struct {
 				Name    string       `json:"name"`
 				Owner   string       `json:"owner"`
-				Schemas []namedOwner `json:"schemas"`
+				Schemas []schemaInfo `json:"schemas"`
 				Error   *string      `json:"error"`
 			}
 			out := make([]dbWithSchemas, 0, len(dbs))
@@ -416,7 +417,7 @@ error (why a database's schemas couldn't be read, e.g. no CONNECT; null otherwis
 					msg := err.Error()
 					row.Error = &msg
 				} else {
-					row.Schemas = schemas
+					row.Schemas = schemaInfos(schemas)
 				}
 				out = append(out, row)
 			}
@@ -439,14 +440,15 @@ func (a *App) schemaCommand() *cobra.Command {
 		Long: `Lists the schemas in --database. System schemas (pg_*, information_schema, cron) only
 with --all-schemas.
 
-Fields: name, owner.`,
+Fields: name, owner, azureManaged (true for schemas Azure manages, such as pgbouncer, which
+the grant/revoke commands, revoke-all and apply leave out of "every non-system schema").`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			out, err := a.listSchemas(cmd.Context(), database, all)
 			if err != nil {
 				return err
 			}
-			return a.print(out)
+			return a.print(schemaInfos(out))
 		},
 	}
 	list.Flags().StringVar(&database, "database", "", "database (default: the token file's database)")
@@ -534,6 +536,8 @@ func (a *App) reportCommand() *cobra.Command {
 		Long: `Reports the current state in one JSON object, for deployment scripts that want
 "what's there now" as an output:
   server      as 'server info'
+  databases   every database and its owner, as 'db list'
+  schemas     with --database: its schemas and their owners, as 'schema list'
   principals  as 'principal list' (with --include-builtin, built-in principals too)
   roles       as 'role list' (with --database, each role's privileges there; with
               --all-roles, system roles too)
@@ -552,6 +556,8 @@ Read-only. It's the same as running those commands, in one connection.`,
 		ctx := cmd.Context()
 		var out struct {
 			Server     *serverInfoResult `json:"server"`
+			Databases  []namedOwner      `json:"databases"`
+			Schemas    []schemaInfo      `json:"schemas,omitempty"`
 			Principals []principalInfo   `json:"principals"`
 			Roles      []roleInfo        `json:"roles"`
 			Privileges *privilegesReport `json:"privileges,omitempty"`
@@ -559,6 +565,16 @@ Read-only. It's the same as running those commands, in one connection.`,
 		var err error
 		if out.Server, err = a.serverInfo(ctx); err != nil {
 			return err
+		}
+		if out.Databases, err = a.databases(ctx); err != nil {
+			return err
+		}
+		if database != "" {
+			schemas, err := a.listSchemas(ctx, database, false)
+			if err != nil {
+				return err
+			}
+			out.Schemas = schemaInfos(schemas)
 		}
 		if out.Principals, err = a.principalList(ctx, false, nil, includeBuiltin); err != nil {
 			return err
@@ -598,4 +614,30 @@ func contains(list []string, v string) bool {
 		}
 	}
 	return false
+}
+
+// schemaInfo is what 'schema list' prints for a schema.
+type schemaInfo struct {
+	Name         string `json:"name"`
+	Owner        string `json:"owner"`
+	AzureManaged bool   `json:"azureManaged"`
+}
+
+func schemaInfos(schemas []namedOwner) []schemaInfo {
+	out := make([]schemaInfo, len(schemas))
+	for i, s := range schemas {
+		out[i] = schemaInfo{s.Name, s.Owner, azureManagedSchema(s)}
+	}
+	return out
+}
+
+// databases lists the databases and their owners ('db list').
+func (a *App) databases(ctx context.Context) ([]namedOwner, error) {
+	s, err := a.session(ctx, aadDatabase)
+	if err != nil {
+		return nil, err
+	}
+	var dbs []namedOwner
+	err = queryInto(ctx, s, &dbs, sqlDatabases)
+	return dbs, err
 }

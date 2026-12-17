@@ -94,6 +94,10 @@ func alterStatement(o ownedObject, to string) string {
 	}
 }
 
+// transfersOwnership reports whether objects owned by owner are given away by owner
+// reassign and an apply "owner": not when an azure* role (Azure-managed) owns them.
+func transfersOwnership(owner string) bool { return !strings.HasPrefix(owner, "azure") }
+
 // reassignPlan returns the objects to give to `to` (everything not owned by it or by an
 // azure* role) and the roles whose membership that needs: `to`, then the owners in the
 // order the server listed their objects. (Not sorted: names that recordings replace with
@@ -101,7 +105,7 @@ func alterStatement(o ownedObject, to string) string {
 func reassignPlan(objs []ownedObject, to string) (todo []ownedObject, roles []string) {
 	roles = []string{to}
 	for _, o := range objs {
-		if o.Owner == to || strings.HasPrefix(o.Owner, "azure") {
+		if o.Owner == to || !transfersOwnership(o.Owner) {
 			continue
 		}
 		todo = append(todo, o)

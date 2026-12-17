@@ -224,11 +224,13 @@ exit 0
 [
   {
     "name": "app",
-    "owner": "user1@example.com"
+    "owner": "user1@example.com",
+    "azureManaged": false
   },
   {
     "name": "public",
-    "owner": "azure_pg_admin"
+    "owner": "azure_pg_admin",
+    "azureManaged": false
   }
 ]
 

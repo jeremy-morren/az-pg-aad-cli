@@ -6,3 +6,9 @@ schema list --database postgres
 principal list --query "length(@) > `0`"
 principal list --exclude-self --exclude-names '["azpgaad_test_nobody"]' --query "[?starts_with(name, 'azpgaad_test_')]"
 role list --all --query "[?roleName=='azure_pg_admin'].{name: roleName, aad: aad}"
+# Roles' attributes and each membership grant (admin, inherit, set, grantor).
+role list --all --query "[?roleName=='azure_pg_admin' || roleName=='pg_read_all_data'].{roleName: roleName, canLogin: canLogin, createRole: createRole, createDb: createDb, inherit: inherit}"
+# With the built-in PgBouncer enabled, postgres has an Azure-managed pgbouncer schema: the
+# grant commands' default "every non-system schema" leaves it out (checked with --dry-run).
+schema list --database postgres --query "[?azureManaged]"
+schema grant --name PUBLIC --privilege USAGE --database postgres --dry-run --query "statements[?contains(@, 'pgbouncer')]"

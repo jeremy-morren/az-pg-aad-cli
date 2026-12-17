@@ -56,10 +56,25 @@ where (not $1::boolean or t.rolname <> current_user)
 order by t.rolname`
 
 // $1: include system roles, $2: database for dbPrivileges (null to skip)
+// memberships has one entry per grant (on PostgreSQL 16+ a role can be granted the same
+// membership by several grantors). Before 16, pg_auth_members has no inherit_option or
+// set_option: inherit then follows the member's INHERIT attribute and SET ROLE is always
+// allowed. to_jsonb reads the columns that exist, so one query serves every version.
 const sqlRoles = `select r.rolname as rolename,
-  (select array_agg(m.rolname::text order by m.rolname)
+  r.rolcanlogin as canlogin, r.rolcreaterole as createrole, r.rolcreatedb as createdb,
+  r.rolinherit as inherit,
+  (select array_agg(distinct m.rolname::text order by m.rolname::text)
    from pg_auth_members am join pg_roles m on m.oid = am.roleid
    where am.member = r.oid) as memberof,
+  (select json_agg(json_build_object(
+            'role', m.rolname,
+            'admin', am.admin_option,
+            'inherit', coalesce((to_jsonb(am) ->> 'inherit_option')::boolean, r.rolinherit),
+            'set', coalesce((to_jsonb(am) ->> 'set_option')::boolean, true),
+            'grantor', pg_get_userbyid(am.grantor))
+          order by m.rolname, pg_get_userbyid(am.grantor))
+   from pg_auth_members am join pg_roles m on m.oid = am.roleid
+   where am.member = r.oid) as memberships,
   case when $2::text is null then null else
     (select array_agg(p.p order by p.ord)
      from unnest(array['CONNECT', 'CREATE', 'TEMPORARY']) with ordinality p(p, ord)
