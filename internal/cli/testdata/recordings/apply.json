@@ -1,7 +1,8 @@
 [
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -10,7 +11,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -19,7 +21,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -28,7 +31,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -37,7 +41,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -46,7 +51,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -55,7 +61,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -69,7 +76,7 @@
       "rows": [
         [
           "user1@example.com",
-          "18.6"
+          "18.7"
         ]
       ]
     }
@@ -93,10 +100,18 @@
       ],
       "rows": [
         [
+          "user2@example.com",
+          "user",
+          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          true
+        ],
+        [
           "user1@example.com",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
-          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           true
         ]
@@ -127,6 +142,7 @@
     "args": [
       [
         "azpgaad_test_ap1",
+        "user2@example.com",
         "user1@example.com"
       ]
     ],
@@ -148,10 +164,11 @@
   {
     "db": "postgres",
     "op": "query",
-    "sql": "select r.rolname as role, d.datname as database,\n  array_agg(distinct a.privilege_type order by a.privilege_type) as privileges\nfrom pg_database d\ncross join lateral aclexplode(d.datacl) a\njoin pg_roles r on r.oid = a.grantee\nwhere r.rolname = any($1::text[]) and not d.datistemplate\ngroup by r.rolname, d.datname\norder by 1, 2",
+    "sql": "select r.rolname as role, d.datname as database,\n  array_agg(distinct a.privilege_type order by a.privilege_type) as privileges\nfrom pg_database d\ncross join lateral aclexplode(d.datacl) a\njoin pg_roles r on r.oid = a.grantee\nwhere r.rolname = any($1::text[]) and not d.datistemplate and a.grantee <> d.datdba\ngroup by r.rolname, d.datname\norder by 1, 2",
     "args": [
       [
         "azpgaad_test_ap1",
+        "user2@example.com",
         "user1@example.com"
       ]
     ],
@@ -162,6 +179,35 @@
         "privileges"
       ],
       "rows": []
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select d.datname as name, pg_get_userbyid(d.datdba) as owner\nfrom pg_database d\nwhere not d.datistemplate\norder by d.datname",
+    "result": {
+      "columns": [
+        "name",
+        "owner"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_applydb",
+          "user1@example.com"
+        ],
+        [
+          "azure_maintenance",
+          "azuresu"
+        ],
+        [
+          "azure_sys",
+          "azuresu"
+        ],
+        [
+          "postgres",
+          "azure_pg_admin"
+        ]
+      ]
     }
   },
   {
@@ -190,7 +236,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -204,7 +251,7 @@
       "rows": [
         [
           "user1@example.com",
-          "18.6"
+          "18.7"
         ]
       ]
     }
@@ -228,10 +275,18 @@
       ],
       "rows": [
         [
+          "user2@example.com",
+          "user",
+          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          true
+        ],
+        [
           "user1@example.com",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
-          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           true
         ]
@@ -262,6 +317,7 @@
     "args": [
       [
         "azpgaad_test_ap1",
+        "user2@example.com",
         "user1@example.com"
       ]
     ],
@@ -283,10 +339,11 @@
   {
     "db": "postgres",
     "op": "query",
-    "sql": "select r.rolname as role, d.datname as database,\n  array_agg(distinct a.privilege_type order by a.privilege_type) as privileges\nfrom pg_database d\ncross join lateral aclexplode(d.datacl) a\njoin pg_roles r on r.oid = a.grantee\nwhere r.rolname = any($1::text[]) and not d.datistemplate\ngroup by r.rolname, d.datname\norder by 1, 2",
+    "sql": "select r.rolname as role, d.datname as database,\n  array_agg(distinct a.privilege_type order by a.privilege_type) as privileges\nfrom pg_database d\ncross join lateral aclexplode(d.datacl) a\njoin pg_roles r on r.oid = a.grantee\nwhere r.rolname = any($1::text[]) and not d.datistemplate and a.grantee <> d.datdba\ngroup by r.rolname, d.datname\norder by 1, 2",
     "args": [
       [
         "azpgaad_test_ap1",
+        "user2@example.com",
         "user1@example.com"
       ]
     ],
@@ -297,6 +354,35 @@
         "privileges"
       ],
       "rows": []
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select d.datname as name, pg_get_userbyid(d.datdba) as owner\nfrom pg_database d\nwhere not d.datistemplate\norder by d.datname",
+    "result": {
+      "columns": [
+        "name",
+        "owner"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_applydb",
+          "user1@example.com"
+        ],
+        [
+          "azure_maintenance",
+          "azuresu"
+        ],
+        [
+          "azure_sys",
+          "azuresu"
+        ],
+        [
+          "postgres",
+          "azure_pg_admin"
+        ]
+      ]
     }
   },
   {
@@ -330,7 +416,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -344,7 +431,7 @@
       "rows": [
         [
           "user1@example.com",
-          "18.6"
+          "18.7"
         ]
       ]
     }
@@ -368,10 +455,18 @@
       ],
       "rows": [
         [
+          "user2@example.com",
+          "user",
+          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          true
+        ],
+        [
           "user1@example.com",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
-          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           true
         ]
@@ -402,6 +497,7 @@
     "args": [
       [
         "azpgaad_test_ap1",
+        "user2@example.com",
         "user1@example.com"
       ]
     ],
@@ -423,10 +519,11 @@
   {
     "db": "postgres",
     "op": "query",
-    "sql": "select r.rolname as role, d.datname as database,\n  array_agg(distinct a.privilege_type order by a.privilege_type) as privileges\nfrom pg_database d\ncross join lateral aclexplode(d.datacl) a\njoin pg_roles r on r.oid = a.grantee\nwhere r.rolname = any($1::text[]) and not d.datistemplate\ngroup by r.rolname, d.datname\norder by 1, 2",
+    "sql": "select r.rolname as role, d.datname as database,\n  array_agg(distinct a.privilege_type order by a.privilege_type) as privileges\nfrom pg_database d\ncross join lateral aclexplode(d.datacl) a\njoin pg_roles r on r.oid = a.grantee\nwhere r.rolname = any($1::text[]) and not d.datistemplate and a.grantee <> d.datdba\ngroup by r.rolname, d.datname\norder by 1, 2",
     "args": [
       [
         "azpgaad_test_ap1",
+        "user2@example.com",
         "user1@example.com"
       ]
     ],
@@ -437,6 +534,35 @@
         "privileges"
       ],
       "rows": []
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select d.datname as name, pg_get_userbyid(d.datdba) as owner\nfrom pg_database d\nwhere not d.datistemplate\norder by d.datname",
+    "result": {
+      "columns": [
+        "name",
+        "owner"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_applydb",
+          "user1@example.com"
+        ],
+        [
+          "azure_maintenance",
+          "azuresu"
+        ],
+        [
+          "azure_sys",
+          "azuresu"
+        ],
+        [
+          "postgres",
+          "azure_pg_admin"
+        ]
+      ]
     }
   },
   {
@@ -470,7 +596,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -484,7 +611,7 @@
       "rows": [
         [
           "user1@example.com",
-          "18.6"
+          "18.7"
         ]
       ]
     }
@@ -508,10 +635,18 @@
       ],
       "rows": [
         [
+          "user2@example.com",
+          "user",
+          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          true
+        ],
+        [
           "user1@example.com",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
-          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           true
         ]
@@ -544,6 +679,7 @@
       [
         "azpgaad_test_ap1",
         "azpgaad_test_ap2",
+        "user2@example.com",
         "user1@example.com"
       ]
     ],
@@ -565,11 +701,12 @@
   {
     "db": "postgres",
     "op": "query",
-    "sql": "select r.rolname as role, d.datname as database,\n  array_agg(distinct a.privilege_type order by a.privilege_type) as privileges\nfrom pg_database d\ncross join lateral aclexplode(d.datacl) a\njoin pg_roles r on r.oid = a.grantee\nwhere r.rolname = any($1::text[]) and not d.datistemplate\ngroup by r.rolname, d.datname\norder by 1, 2",
+    "sql": "select r.rolname as role, d.datname as database,\n  array_agg(distinct a.privilege_type order by a.privilege_type) as privileges\nfrom pg_database d\ncross join lateral aclexplode(d.datacl) a\njoin pg_roles r on r.oid = a.grantee\nwhere r.rolname = any($1::text[]) and not d.datistemplate and a.grantee <> d.datdba\ngroup by r.rolname, d.datname\norder by 1, 2",
     "args": [
       [
         "azpgaad_test_ap1",
         "azpgaad_test_ap2",
+        "user2@example.com",
         "user1@example.com"
       ]
     ],
@@ -580,6 +717,35 @@
         "privileges"
       ],
       "rows": []
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select d.datname as name, pg_get_userbyid(d.datdba) as owner\nfrom pg_database d\nwhere not d.datistemplate\norder by d.datname",
+    "result": {
+      "columns": [
+        "name",
+        "owner"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_applydb",
+          "user1@example.com"
+        ],
+        [
+          "azure_maintenance",
+          "azuresu"
+        ],
+        [
+          "azure_sys",
+          "azuresu"
+        ],
+        [
+          "postgres",
+          "azure_pg_admin"
+        ]
+      ]
     }
   },
   {
@@ -636,7 +802,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -657,10 +824,18 @@
       ],
       "rows": [
         [
+          "user2@example.com",
+          "user",
+          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          true
+        ],
+        [
           "user1@example.com",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
-          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           true
         ]
@@ -669,7 +844,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -683,7 +859,7 @@
       "rows": [
         [
           "user1@example.com",
-          "18.6"
+          "18.7"
         ]
       ]
     }
@@ -707,10 +883,18 @@
       ],
       "rows": [
         [
+          "user2@example.com",
+          "user",
+          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          true
+        ],
+        [
           "user1@example.com",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
-          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           true
         ]
@@ -743,6 +927,7 @@
       [
         "azpgaad_test_ap1",
         "azpgaad_test_ap2",
+        "user2@example.com",
         "user1@example.com"
       ]
     ],
@@ -764,11 +949,12 @@
   {
     "db": "postgres",
     "op": "query",
-    "sql": "select r.rolname as role, d.datname as database,\n  array_agg(distinct a.privilege_type order by a.privilege_type) as privileges\nfrom pg_database d\ncross join lateral aclexplode(d.datacl) a\njoin pg_roles r on r.oid = a.grantee\nwhere r.rolname = any($1::text[]) and not d.datistemplate\ngroup by r.rolname, d.datname\norder by 1, 2",
+    "sql": "select r.rolname as role, d.datname as database,\n  array_agg(distinct a.privilege_type order by a.privilege_type) as privileges\nfrom pg_database d\ncross join lateral aclexplode(d.datacl) a\njoin pg_roles r on r.oid = a.grantee\nwhere r.rolname = any($1::text[]) and not d.datistemplate and a.grantee <> d.datdba\ngroup by r.rolname, d.datname\norder by 1, 2",
     "args": [
       [
         "azpgaad_test_ap1",
         "azpgaad_test_ap2",
+        "user2@example.com",
         "user1@example.com"
       ]
     ],
@@ -779,6 +965,35 @@
         "privileges"
       ],
       "rows": []
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select d.datname as name, pg_get_userbyid(d.datdba) as owner\nfrom pg_database d\nwhere not d.datistemplate\norder by d.datname",
+    "result": {
+      "columns": [
+        "name",
+        "owner"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_applydb",
+          "user1@example.com"
+        ],
+        [
+          "azure_maintenance",
+          "azuresu"
+        ],
+        [
+          "azure_sys",
+          "azuresu"
+        ],
+        [
+          "postgres",
+          "azure_pg_admin"
+        ]
+      ]
     }
   },
   {
@@ -835,7 +1050,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -849,7 +1065,7 @@
       "rows": [
         [
           "user1@example.com",
-          "18.6"
+          "18.7"
         ]
       ]
     }
@@ -876,7 +1092,7 @@
           "azpgaad_test_ap1",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
-          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           false
         ],
@@ -884,15 +1100,23 @@
           "azpgaad_test_ap2",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
-          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           false
+        ],
+        [
+          "user2@example.com",
+          "user",
+          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          true
         ],
         [
           "user1@example.com",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
-          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           true
         ]
@@ -934,6 +1158,7 @@
       [
         "azpgaad_test_ap1",
         "azpgaad_test_ap2",
+        "user2@example.com",
         "user1@example.com"
       ]
     ],
@@ -969,11 +1194,12 @@
   {
     "db": "postgres",
     "op": "query",
-    "sql": "select r.rolname as role, d.datname as database,\n  array_agg(distinct a.privilege_type order by a.privilege_type) as privileges\nfrom pg_database d\ncross join lateral aclexplode(d.datacl) a\njoin pg_roles r on r.oid = a.grantee\nwhere r.rolname = any($1::text[]) and not d.datistemplate\ngroup by r.rolname, d.datname\norder by 1, 2",
+    "sql": "select r.rolname as role, d.datname as database,\n  array_agg(distinct a.privilege_type order by a.privilege_type) as privileges\nfrom pg_database d\ncross join lateral aclexplode(d.datacl) a\njoin pg_roles r on r.oid = a.grantee\nwhere r.rolname = any($1::text[]) and not d.datistemplate and a.grantee <> d.datdba\ngroup by r.rolname, d.datname\norder by 1, 2",
     "args": [
       [
         "azpgaad_test_ap1",
         "azpgaad_test_ap2",
+        "user2@example.com",
         "user1@example.com"
       ]
     ],
@@ -998,22 +1224,43 @@
           [
             "CONNECT"
           ]
-        ],
-        [
-          "user1@example.com",
-          "azpgaad_test_applydb",
-          [
-            "CONNECT",
-            "CREATE",
-            "TEMPORARY"
-          ]
         ]
       ]
     }
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "query",
+    "sql": "select d.datname as name, pg_get_userbyid(d.datdba) as owner\nfrom pg_database d\nwhere not d.datistemplate\norder by d.datname",
+    "result": {
+      "columns": [
+        "name",
+        "owner"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_applydb",
+          "user1@example.com"
+        ],
+        [
+          "azure_maintenance",
+          "azuresu"
+        ],
+        [
+          "azure_sys",
+          "azuresu"
+        ],
+        [
+          "postgres",
+          "azure_pg_admin"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -1047,7 +1294,7 @@
           "azpgaad_test_ap1",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
-          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false
         ],
         [
@@ -1062,7 +1309,7 @@
           "azpgaad_test_ap2",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
-          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false
         ],
         [
@@ -1077,6 +1324,22 @@
           null,
           null,
           null
+        ],
+        [
+          "user2@example.com",
+          [
+            "azure_pg_admin"
+          ],
+          [
+            "CONNECT",
+            "CREATE",
+            "TEMPORARY"
+          ],
+          "user2@example.com",
+          "user",
+          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          true
         ],
         [
           "user1@example.com",
@@ -1094,15 +1357,29 @@
           "user1@example.com",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
-          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           true
+        ],
+        [
+          "pgqs_secure_reader",
+          null,
+          [
+            "CONNECT",
+            "TEMPORARY"
+          ],
+          null,
+          null,
+          null,
+          null,
+          null
         ]
       ]
     }
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -1116,7 +1393,7 @@
       "rows": [
         [
           "user1@example.com",
-          "18.6"
+          "18.7"
         ]
       ]
     }
@@ -1143,7 +1420,7 @@
           "azpgaad_test_ap1",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
-          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           false
         ],
@@ -1151,15 +1428,23 @@
           "azpgaad_test_ap2",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
-          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           false
+        ],
+        [
+          "user2@example.com",
+          "user",
+          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          true
         ],
         [
           "user1@example.com",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
-          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           true
         ]
@@ -1202,6 +1487,7 @@
         "azpgaad_test_ap1",
         "azpgaad_test_ap3",
         "azpgaad_test_ap2",
+        "user2@example.com",
         "user1@example.com"
       ]
     ],
@@ -1237,12 +1523,13 @@
   {
     "db": "postgres",
     "op": "query",
-    "sql": "select r.rolname as role, d.datname as database,\n  array_agg(distinct a.privilege_type order by a.privilege_type) as privileges\nfrom pg_database d\ncross join lateral aclexplode(d.datacl) a\njoin pg_roles r on r.oid = a.grantee\nwhere r.rolname = any($1::text[]) and not d.datistemplate\ngroup by r.rolname, d.datname\norder by 1, 2",
+    "sql": "select r.rolname as role, d.datname as database,\n  array_agg(distinct a.privilege_type order by a.privilege_type) as privileges\nfrom pg_database d\ncross join lateral aclexplode(d.datacl) a\njoin pg_roles r on r.oid = a.grantee\nwhere r.rolname = any($1::text[]) and not d.datistemplate and a.grantee <> d.datdba\ngroup by r.rolname, d.datname\norder by 1, 2",
     "args": [
       [
         "azpgaad_test_ap1",
         "azpgaad_test_ap3",
         "azpgaad_test_ap2",
+        "user2@example.com",
         "user1@example.com"
       ]
     ],
@@ -1267,22 +1554,43 @@
           [
             "CONNECT"
           ]
-        ],
-        [
-          "user1@example.com",
-          "azpgaad_test_applydb",
-          [
-            "CONNECT",
-            "CREATE",
-            "TEMPORARY"
-          ]
         ]
       ]
     }
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "query",
+    "sql": "select d.datname as name, pg_get_userbyid(d.datdba) as owner\nfrom pg_database d\nwhere not d.datistemplate\norder by d.datname",
+    "result": {
+      "columns": [
+        "name",
+        "owner"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_applydb",
+          "user1@example.com"
+        ],
+        [
+          "azure_maintenance",
+          "azuresu"
+        ],
+        [
+          "azure_sys",
+          "azuresu"
+        ],
+        [
+          "postgres",
+          "azure_pg_admin"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -1296,7 +1604,7 @@
       "rows": [
         [
           "user1@example.com",
-          "18.6"
+          "18.7"
         ]
       ]
     }
@@ -1323,7 +1631,7 @@
           "azpgaad_test_ap1",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
-          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           false
         ],
@@ -1331,15 +1639,23 @@
           "azpgaad_test_ap2",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
-          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           false
+        ],
+        [
+          "user2@example.com",
+          "user",
+          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          true
         ],
         [
           "user1@example.com",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
-          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           true
         ]
@@ -1382,6 +1698,7 @@
         "azpgaad_test_ap1",
         "azpgaad_test_ap3",
         "azpgaad_test_ap2",
+        "user2@example.com",
         "user1@example.com"
       ]
     ],
@@ -1417,12 +1734,13 @@
   {
     "db": "postgres",
     "op": "query",
-    "sql": "select r.rolname as role, d.datname as database,\n  array_agg(distinct a.privilege_type order by a.privilege_type) as privileges\nfrom pg_database d\ncross join lateral aclexplode(d.datacl) a\njoin pg_roles r on r.oid = a.grantee\nwhere r.rolname = any($1::text[]) and not d.datistemplate\ngroup by r.rolname, d.datname\norder by 1, 2",
+    "sql": "select r.rolname as role, d.datname as database,\n  array_agg(distinct a.privilege_type order by a.privilege_type) as privileges\nfrom pg_database d\ncross join lateral aclexplode(d.datacl) a\njoin pg_roles r on r.oid = a.grantee\nwhere r.rolname = any($1::text[]) and not d.datistemplate and a.grantee <> d.datdba\ngroup by r.rolname, d.datname\norder by 1, 2",
     "args": [
       [
         "azpgaad_test_ap1",
         "azpgaad_test_ap3",
         "azpgaad_test_ap2",
+        "user2@example.com",
         "user1@example.com"
       ]
     ],
@@ -1447,15 +1765,35 @@
           [
             "CONNECT"
           ]
+        ]
+      ]
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select d.datname as name, pg_get_userbyid(d.datdba) as owner\nfrom pg_database d\nwhere not d.datistemplate\norder by d.datname",
+    "result": {
+      "columns": [
+        "name",
+        "owner"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_applydb",
+          "user1@example.com"
         ],
         [
-          "user1@example.com",
-          "azpgaad_test_applydb",
-          [
-            "CONNECT",
-            "CREATE",
-            "TEMPORARY"
-          ]
+          "azure_maintenance",
+          "azuresu"
+        ],
+        [
+          "azure_sys",
+          "azuresu"
+        ],
+        [
+          "postgres",
+          "azure_pg_admin"
         ]
       ]
     }
@@ -1480,7 +1818,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -1504,7 +1843,7 @@
           "azpgaad_test_ap1",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
-          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           false
         ],
@@ -1512,7 +1851,7 @@
           "azpgaad_test_ap2",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
-          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           false
         ],
@@ -1520,15 +1859,23 @@
           "azpgaad_test_ap3",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
-          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           false
+        ],
+        [
+          "user2@example.com",
+          "user",
+          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          true
         ],
         [
           "user1@example.com",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
-          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           true
         ]
@@ -1537,7 +1884,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -1551,7 +1899,7 @@
       "rows": [
         [
           "user1@example.com",
-          "18.6"
+          "18.7"
         ]
       ]
     }
@@ -1578,7 +1926,7 @@
           "azpgaad_test_ap1",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
-          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           false
         ],
@@ -1586,7 +1934,7 @@
           "azpgaad_test_ap2",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
-          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           false
         ],
@@ -1594,15 +1942,23 @@
           "azpgaad_test_ap3",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
-          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           false
+        ],
+        [
+          "user2@example.com",
+          "user",
+          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          true
         ],
         [
           "user1@example.com",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
-          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           true
         ]
@@ -1645,6 +2001,7 @@
         "azpgaad_test_ap1",
         "azpgaad_test_ap3",
         "azpgaad_test_ap2",
+        "user2@example.com",
         "user1@example.com"
       ]
     ],
@@ -1681,12 +2038,13 @@
   {
     "db": "postgres",
     "op": "query",
-    "sql": "select r.rolname as role, d.datname as database,\n  array_agg(distinct a.privilege_type order by a.privilege_type) as privileges\nfrom pg_database d\ncross join lateral aclexplode(d.datacl) a\njoin pg_roles r on r.oid = a.grantee\nwhere r.rolname = any($1::text[]) and not d.datistemplate\ngroup by r.rolname, d.datname\norder by 1, 2",
+    "sql": "select r.rolname as role, d.datname as database,\n  array_agg(distinct a.privilege_type order by a.privilege_type) as privileges\nfrom pg_database d\ncross join lateral aclexplode(d.datacl) a\njoin pg_roles r on r.oid = a.grantee\nwhere r.rolname = any($1::text[]) and not d.datistemplate and a.grantee <> d.datdba\ngroup by r.rolname, d.datname\norder by 1, 2",
     "args": [
       [
         "azpgaad_test_ap1",
         "azpgaad_test_ap3",
         "azpgaad_test_ap2",
+        "user2@example.com",
         "user1@example.com"
       ]
     ],
@@ -1711,22 +2069,139 @@
           [
             "CONNECT"
           ]
-        ],
-        [
-          "user1@example.com",
-          "azpgaad_test_applydb",
-          [
-            "CONNECT",
-            "CREATE",
-            "TEMPORARY"
-          ]
         ]
       ]
     }
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "query",
+    "sql": "select d.datname as name, pg_get_userbyid(d.datdba) as owner\nfrom pg_database d\nwhere not d.datistemplate\norder by d.datname",
+    "result": {
+      "columns": [
+        "name",
+        "owner"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_applydb",
+          "user1@example.com"
+        ],
+        [
+          "azure_maintenance",
+          "azuresu"
+        ],
+        [
+          "azure_sys",
+          "azuresu"
+        ],
+        [
+          "postgres",
+          "azure_pg_admin"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "connect",
+    "version": 180007
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select pg_get_userbyid(d.datdba) from pg_database d where d.datname = current_database()",
+    "result": {
+      "columns": [
+        "pg_get_userbyid"
+      ],
+      "rows": [
+        [
+          "user1@example.com"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select n.nspname as name, pg_get_userbyid(n.nspowner) as owner\nfrom pg_namespace n\nwhere $1::boolean or (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\norder by n.nspname",
+    "args": [
+      false
+    ],
+    "result": {
+      "columns": [
+        "name",
+        "owner"
+      ],
+      "rows": [
+        [
+          "public",
+          "azure_pg_admin"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select r.rolname as role, n.nspname as schema,\n  array_agg(distinct a.privilege_type order by a.privilege_type) as privileges\nfrom pg_namespace n\ncross join lateral aclexplode(n.nspacl) a\njoin pg_roles r on r.oid = a.grantee\nwhere (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron')) and a.grantee <> n.nspowner and r.rolname = any($1::text[])\ngroup by r.rolname, n.nspname\norder by 1, 2",
+    "args": [
+      [
+        "azpgaad_test_ap2"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "role",
+        "schema",
+        "privileges"
+      ],
+      "rows": []
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select pg_get_userbyid(d.defaclrole) as owner, n.nspname as schema,\n  case d.defaclobjtype when 'r' then 'tables' when 'S' then 'sequences' when 'f' then 'functions'\n                       when 'T' then 'types' when 'n' then 'schemas' end as objecttype,\n  case when a.grantee = 0 then 'public' else pg_get_userbyid(a.grantee) end as grantee,\n  array_agg(distinct a.privilege_type order by a.privilege_type) as privileges\nfrom pg_default_acl d\nleft join pg_namespace n on n.oid = d.defaclnamespace\ncross join lateral aclexplode(d.defaclacl) a\nwhere a.grantee <> d.defaclrole\n  and (pg_get_userbyid(a.grantee) = any($1::text[]) or pg_get_userbyid(d.defaclrole) = any($1::text[]))\ngroup by 1, 2, 3, 4\norder by 1, 2 nulls first, 3, 4",
+    "args": [
+      [
+        "azpgaad_test_ap2"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "owner",
+        "schema",
+        "objecttype",
+        "grantee",
+        "privileges"
+      ],
+      "rows": []
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select r.rolname as role, x.sch as schema, x.kind\nfrom (\n  select n.nspname as sch, case when c.relkind = 'S' then 'sequences' else 'tables' end as kind, c.relacl as acl, c.relowner as owner\n  from pg_class c join pg_namespace n on n.oid = c.relnamespace\n  where c.relkind in ('r', 'p', 'v', 'm', 'f', 'S') and c.relacl is not null and (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\n  union all\n  select n.nspname, 'tables', t.attacl, c.relowner\n  from pg_attribute t join pg_class c on c.oid = t.attrelid join pg_namespace n on n.oid = c.relnamespace\n  where t.attacl is not null and not t.attisdropped and (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\n  union all\n  select n.nspname, 'routines', p.proacl, p.proowner\n  from pg_proc p join pg_namespace n on n.oid = p.pronamespace\n  where p.proacl is not null and (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\n) x\ncross join lateral aclexplode(x.acl) a\njoin pg_roles r on r.oid = a.grantee\nwhere a.grantee <> x.owner and r.rolname = any($1::text[])\ngroup by 1, 2, 3\norder by 1, 2, 3",
+    "args": [
+      [
+        "azpgaad_test_ap2"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "role",
+        "schema",
+        "kind"
+      ],
+      "rows": []
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -1740,7 +2215,7 @@
       "rows": [
         [
           "user1@example.com",
-          "18.6"
+          "18.7"
         ]
       ]
     }
@@ -1767,7 +2242,7 @@
           "azpgaad_test_ap1",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
-          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           false
         ],
@@ -1775,7 +2250,7 @@
           "azpgaad_test_ap2",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
-          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           false
         ],
@@ -1783,15 +2258,23 @@
           "azpgaad_test_ap3",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
-          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           false
+        ],
+        [
+          "user2@example.com",
+          "user",
+          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          true
         ],
         [
           "user1@example.com",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
-          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           true
         ]
@@ -1834,6 +2317,7 @@
         "azpgaad_test_ap1",
         "azpgaad_test_ap3",
         "azpgaad_test_ap2",
+        "user2@example.com",
         "user1@example.com"
       ]
     ],
@@ -1870,12 +2354,13 @@
   {
     "db": "postgres",
     "op": "query",
-    "sql": "select r.rolname as role, d.datname as database,\n  array_agg(distinct a.privilege_type order by a.privilege_type) as privileges\nfrom pg_database d\ncross join lateral aclexplode(d.datacl) a\njoin pg_roles r on r.oid = a.grantee\nwhere r.rolname = any($1::text[]) and not d.datistemplate\ngroup by r.rolname, d.datname\norder by 1, 2",
+    "sql": "select r.rolname as role, d.datname as database,\n  array_agg(distinct a.privilege_type order by a.privilege_type) as privileges\nfrom pg_database d\ncross join lateral aclexplode(d.datacl) a\njoin pg_roles r on r.oid = a.grantee\nwhere r.rolname = any($1::text[]) and not d.datistemplate and a.grantee <> d.datdba\ngroup by r.rolname, d.datname\norder by 1, 2",
     "args": [
       [
         "azpgaad_test_ap1",
         "azpgaad_test_ap3",
         "azpgaad_test_ap2",
+        "user2@example.com",
         "user1@example.com"
       ]
     ],
@@ -1900,17 +2385,133 @@
           [
             "CONNECT"
           ]
-        ],
-        [
-          "user1@example.com",
-          "azpgaad_test_applydb",
-          [
-            "CONNECT",
-            "CREATE",
-            "TEMPORARY"
-          ]
         ]
       ]
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select d.datname as name, pg_get_userbyid(d.datdba) as owner\nfrom pg_database d\nwhere not d.datistemplate\norder by d.datname",
+    "result": {
+      "columns": [
+        "name",
+        "owner"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_applydb",
+          "user1@example.com"
+        ],
+        [
+          "azure_maintenance",
+          "azuresu"
+        ],
+        [
+          "azure_sys",
+          "azuresu"
+        ],
+        [
+          "postgres",
+          "azure_pg_admin"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "connect",
+    "version": 180007
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select pg_get_userbyid(d.datdba) from pg_database d where d.datname = current_database()",
+    "result": {
+      "columns": [
+        "pg_get_userbyid"
+      ],
+      "rows": [
+        [
+          "user1@example.com"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select n.nspname as name, pg_get_userbyid(n.nspowner) as owner\nfrom pg_namespace n\nwhere $1::boolean or (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\norder by n.nspname",
+    "args": [
+      false
+    ],
+    "result": {
+      "columns": [
+        "name",
+        "owner"
+      ],
+      "rows": [
+        [
+          "public",
+          "azure_pg_admin"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select r.rolname as role, n.nspname as schema,\n  array_agg(distinct a.privilege_type order by a.privilege_type) as privileges\nfrom pg_namespace n\ncross join lateral aclexplode(n.nspacl) a\njoin pg_roles r on r.oid = a.grantee\nwhere (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron')) and a.grantee <> n.nspowner and r.rolname = any($1::text[])\ngroup by r.rolname, n.nspname\norder by 1, 2",
+    "args": [
+      [
+        "azpgaad_test_ap2"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "role",
+        "schema",
+        "privileges"
+      ],
+      "rows": []
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select pg_get_userbyid(d.defaclrole) as owner, n.nspname as schema,\n  case d.defaclobjtype when 'r' then 'tables' when 'S' then 'sequences' when 'f' then 'functions'\n                       when 'T' then 'types' when 'n' then 'schemas' end as objecttype,\n  case when a.grantee = 0 then 'public' else pg_get_userbyid(a.grantee) end as grantee,\n  array_agg(distinct a.privilege_type order by a.privilege_type) as privileges\nfrom pg_default_acl d\nleft join pg_namespace n on n.oid = d.defaclnamespace\ncross join lateral aclexplode(d.defaclacl) a\nwhere a.grantee <> d.defaclrole\n  and (pg_get_userbyid(a.grantee) = any($1::text[]) or pg_get_userbyid(d.defaclrole) = any($1::text[]))\ngroup by 1, 2, 3, 4\norder by 1, 2 nulls first, 3, 4",
+    "args": [
+      [
+        "azpgaad_test_ap2"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "owner",
+        "schema",
+        "objecttype",
+        "grantee",
+        "privileges"
+      ],
+      "rows": []
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select r.rolname as role, x.sch as schema, x.kind\nfrom (\n  select n.nspname as sch, case when c.relkind = 'S' then 'sequences' else 'tables' end as kind, c.relacl as acl, c.relowner as owner\n  from pg_class c join pg_namespace n on n.oid = c.relnamespace\n  where c.relkind in ('r', 'p', 'v', 'm', 'f', 'S') and c.relacl is not null and (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\n  union all\n  select n.nspname, 'tables', t.attacl, c.relowner\n  from pg_attribute t join pg_class c on c.oid = t.attrelid join pg_namespace n on n.oid = c.relnamespace\n  where t.attacl is not null and not t.attisdropped and (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\n  union all\n  select n.nspname, 'routines', p.proacl, p.proowner\n  from pg_proc p join pg_namespace n on n.oid = p.pronamespace\n  where p.proacl is not null and (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\n) x\ncross join lateral aclexplode(x.acl) a\njoin pg_roles r on r.oid = a.grantee\nwhere a.grantee <> x.owner and r.rolname = any($1::text[])\ngroup by 1, 2, 3\norder by 1, 2, 3",
+    "args": [
+      [
+        "azpgaad_test_ap2"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "role",
+        "schema",
+        "kind"
+      ],
+      "rows": []
     }
   },
   {
@@ -1943,7 +2544,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -1957,7 +2559,7 @@
       "rows": [
         [
           "user1@example.com",
-          "18.6"
+          "18.7"
         ]
       ]
     }
@@ -1984,7 +2586,7 @@
           "azpgaad_test_ap1",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
-          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           false
         ],
@@ -1992,7 +2594,7 @@
           "azpgaad_test_ap2",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
-          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           false
         ],
@@ -2000,15 +2602,23 @@
           "azpgaad_test_ap3",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
-          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           false
+        ],
+        [
+          "user2@example.com",
+          "user",
+          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          true
         ],
         [
           "user1@example.com",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
-          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           true
         ]
@@ -2051,6 +2661,7 @@
         "azpgaad_test_ap1",
         "azpgaad_test_ap3",
         "azpgaad_test_ap2",
+        "user2@example.com",
         "user1@example.com"
       ]
     ],
@@ -2087,12 +2698,13 @@
   {
     "db": "postgres",
     "op": "query",
-    "sql": "select r.rolname as role, d.datname as database,\n  array_agg(distinct a.privilege_type order by a.privilege_type) as privileges\nfrom pg_database d\ncross join lateral aclexplode(d.datacl) a\njoin pg_roles r on r.oid = a.grantee\nwhere r.rolname = any($1::text[]) and not d.datistemplate\ngroup by r.rolname, d.datname\norder by 1, 2",
+    "sql": "select r.rolname as role, d.datname as database,\n  array_agg(distinct a.privilege_type order by a.privilege_type) as privileges\nfrom pg_database d\ncross join lateral aclexplode(d.datacl) a\njoin pg_roles r on r.oid = a.grantee\nwhere r.rolname = any($1::text[]) and not d.datistemplate and a.grantee <> d.datdba\ngroup by r.rolname, d.datname\norder by 1, 2",
     "args": [
       [
         "azpgaad_test_ap1",
         "azpgaad_test_ap3",
         "azpgaad_test_ap2",
+        "user2@example.com",
         "user1@example.com"
       ]
     ],
@@ -2117,17 +2729,133 @@
           [
             "CONNECT"
           ]
-        ],
-        [
-          "user1@example.com",
-          "azpgaad_test_applydb",
-          [
-            "CONNECT",
-            "CREATE",
-            "TEMPORARY"
-          ]
         ]
       ]
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select d.datname as name, pg_get_userbyid(d.datdba) as owner\nfrom pg_database d\nwhere not d.datistemplate\norder by d.datname",
+    "result": {
+      "columns": [
+        "name",
+        "owner"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_applydb",
+          "user1@example.com"
+        ],
+        [
+          "azure_maintenance",
+          "azuresu"
+        ],
+        [
+          "azure_sys",
+          "azuresu"
+        ],
+        [
+          "postgres",
+          "azure_pg_admin"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "connect",
+    "version": 180007
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select pg_get_userbyid(d.datdba) from pg_database d where d.datname = current_database()",
+    "result": {
+      "columns": [
+        "pg_get_userbyid"
+      ],
+      "rows": [
+        [
+          "user1@example.com"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select n.nspname as name, pg_get_userbyid(n.nspowner) as owner\nfrom pg_namespace n\nwhere $1::boolean or (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\norder by n.nspname",
+    "args": [
+      false
+    ],
+    "result": {
+      "columns": [
+        "name",
+        "owner"
+      ],
+      "rows": [
+        [
+          "public",
+          "azure_pg_admin"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select r.rolname as role, n.nspname as schema,\n  array_agg(distinct a.privilege_type order by a.privilege_type) as privileges\nfrom pg_namespace n\ncross join lateral aclexplode(n.nspacl) a\njoin pg_roles r on r.oid = a.grantee\nwhere (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron')) and a.grantee <> n.nspowner and r.rolname = any($1::text[])\ngroup by r.rolname, n.nspname\norder by 1, 2",
+    "args": [
+      [
+        "azpgaad_test_ap2"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "role",
+        "schema",
+        "privileges"
+      ],
+      "rows": []
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select pg_get_userbyid(d.defaclrole) as owner, n.nspname as schema,\n  case d.defaclobjtype when 'r' then 'tables' when 'S' then 'sequences' when 'f' then 'functions'\n                       when 'T' then 'types' when 'n' then 'schemas' end as objecttype,\n  case when a.grantee = 0 then 'public' else pg_get_userbyid(a.grantee) end as grantee,\n  array_agg(distinct a.privilege_type order by a.privilege_type) as privileges\nfrom pg_default_acl d\nleft join pg_namespace n on n.oid = d.defaclnamespace\ncross join lateral aclexplode(d.defaclacl) a\nwhere a.grantee <> d.defaclrole\n  and (pg_get_userbyid(a.grantee) = any($1::text[]) or pg_get_userbyid(d.defaclrole) = any($1::text[]))\ngroup by 1, 2, 3, 4\norder by 1, 2 nulls first, 3, 4",
+    "args": [
+      [
+        "azpgaad_test_ap2"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "owner",
+        "schema",
+        "objecttype",
+        "grantee",
+        "privileges"
+      ],
+      "rows": []
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select r.rolname as role, x.sch as schema, x.kind\nfrom (\n  select n.nspname as sch, case when c.relkind = 'S' then 'sequences' else 'tables' end as kind, c.relacl as acl, c.relowner as owner\n  from pg_class c join pg_namespace n on n.oid = c.relnamespace\n  where c.relkind in ('r', 'p', 'v', 'm', 'f', 'S') and c.relacl is not null and (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\n  union all\n  select n.nspname, 'tables', t.attacl, c.relowner\n  from pg_attribute t join pg_class c on c.oid = t.attrelid join pg_namespace n on n.oid = c.relnamespace\n  where t.attacl is not null and not t.attisdropped and (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\n  union all\n  select n.nspname, 'routines', p.proacl, p.proowner\n  from pg_proc p join pg_namespace n on n.oid = p.pronamespace\n  where p.proacl is not null and (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\n) x\ncross join lateral aclexplode(x.acl) a\njoin pg_roles r on r.oid = a.grantee\nwhere a.grantee <> x.owner and r.rolname = any($1::text[])\ngroup by 1, 2, 3\norder by 1, 2, 3",
+    "args": [
+      [
+        "azpgaad_test_ap2"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "role",
+        "schema",
+        "kind"
+      ],
+      "rows": []
     }
   },
   {
@@ -2160,7 +2888,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -2194,7 +2923,7 @@
           "azpgaad_test_ap1",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
-          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false
         ],
         [
@@ -2207,7 +2936,7 @@
           "azpgaad_test_ap2",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
-          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false
         ],
         [
@@ -2220,8 +2949,24 @@
           "azpgaad_test_ap3",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
-          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false
+        ],
+        [
+          "user2@example.com",
+          [
+            "azure_pg_admin"
+          ],
+          [
+            "CONNECT",
+            "CREATE",
+            "TEMPORARY"
+          ],
+          "user2@example.com",
+          "user",
+          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          true
         ],
         [
           "user1@example.com",
@@ -2239,15 +2984,29 @@
           "user1@example.com",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
-          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           true
+        ],
+        [
+          "pgqs_secure_reader",
+          null,
+          [
+            "CONNECT",
+            "TEMPORARY"
+          ],
+          null,
+          null,
+          null,
+          null,
+          null
         ]
       ]
     }
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -2261,7 +3020,7 @@
       "rows": [
         [
           "user1@example.com",
-          "18.6"
+          "18.7"
         ]
       ]
     }
@@ -2288,7 +3047,7 @@
           "azpgaad_test_ap1",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
-          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           false
         ],
@@ -2296,7 +3055,7 @@
           "azpgaad_test_ap2",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
-          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           false
         ],
@@ -2304,15 +3063,23 @@
           "azpgaad_test_ap3",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
-          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           false
+        ],
+        [
+          "user2@example.com",
+          "user",
+          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          true
         ],
         [
           "user1@example.com",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
-          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           true
         ]
@@ -2355,6 +3122,7 @@
         "azpgaad_test_ap1",
         "azpgaad_test_ap3",
         "azpgaad_test_ap2",
+        "user2@example.com",
         "user1@example.com"
       ]
     ],
@@ -2384,12 +3152,13 @@
   {
     "db": "postgres",
     "op": "query",
-    "sql": "select r.rolname as role, d.datname as database,\n  array_agg(distinct a.privilege_type order by a.privilege_type) as privileges\nfrom pg_database d\ncross join lateral aclexplode(d.datacl) a\njoin pg_roles r on r.oid = a.grantee\nwhere r.rolname = any($1::text[]) and not d.datistemplate\ngroup by r.rolname, d.datname\norder by 1, 2",
+    "sql": "select r.rolname as role, d.datname as database,\n  array_agg(distinct a.privilege_type order by a.privilege_type) as privileges\nfrom pg_database d\ncross join lateral aclexplode(d.datacl) a\njoin pg_roles r on r.oid = a.grantee\nwhere r.rolname = any($1::text[]) and not d.datistemplate and a.grantee <> d.datdba\ngroup by r.rolname, d.datname\norder by 1, 2",
     "args": [
       [
         "azpgaad_test_ap1",
         "azpgaad_test_ap3",
         "azpgaad_test_ap2",
+        "user2@example.com",
         "user1@example.com"
       ]
     ],
@@ -2406,17 +3175,133 @@
           [
             "CONNECT"
           ]
-        ],
-        [
-          "user1@example.com",
-          "azpgaad_test_applydb",
-          [
-            "CONNECT",
-            "CREATE",
-            "TEMPORARY"
-          ]
         ]
       ]
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select d.datname as name, pg_get_userbyid(d.datdba) as owner\nfrom pg_database d\nwhere not d.datistemplate\norder by d.datname",
+    "result": {
+      "columns": [
+        "name",
+        "owner"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_applydb",
+          "user1@example.com"
+        ],
+        [
+          "azure_maintenance",
+          "azuresu"
+        ],
+        [
+          "azure_sys",
+          "azuresu"
+        ],
+        [
+          "postgres",
+          "azure_pg_admin"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "connect",
+    "version": 180007
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select pg_get_userbyid(d.datdba) from pg_database d where d.datname = current_database()",
+    "result": {
+      "columns": [
+        "pg_get_userbyid"
+      ],
+      "rows": [
+        [
+          "user1@example.com"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select n.nspname as name, pg_get_userbyid(n.nspowner) as owner\nfrom pg_namespace n\nwhere $1::boolean or (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\norder by n.nspname",
+    "args": [
+      false
+    ],
+    "result": {
+      "columns": [
+        "name",
+        "owner"
+      ],
+      "rows": [
+        [
+          "public",
+          "azure_pg_admin"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select r.rolname as role, n.nspname as schema,\n  array_agg(distinct a.privilege_type order by a.privilege_type) as privileges\nfrom pg_namespace n\ncross join lateral aclexplode(n.nspacl) a\njoin pg_roles r on r.oid = a.grantee\nwhere (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron')) and a.grantee <> n.nspowner and r.rolname = any($1::text[])\ngroup by r.rolname, n.nspname\norder by 1, 2",
+    "args": [
+      [
+        "azpgaad_test_ap2"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "role",
+        "schema",
+        "privileges"
+      ],
+      "rows": []
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select pg_get_userbyid(d.defaclrole) as owner, n.nspname as schema,\n  case d.defaclobjtype when 'r' then 'tables' when 'S' then 'sequences' when 'f' then 'functions'\n                       when 'T' then 'types' when 'n' then 'schemas' end as objecttype,\n  case when a.grantee = 0 then 'public' else pg_get_userbyid(a.grantee) end as grantee,\n  array_agg(distinct a.privilege_type order by a.privilege_type) as privileges\nfrom pg_default_acl d\nleft join pg_namespace n on n.oid = d.defaclnamespace\ncross join lateral aclexplode(d.defaclacl) a\nwhere a.grantee <> d.defaclrole\n  and (pg_get_userbyid(a.grantee) = any($1::text[]) or pg_get_userbyid(d.defaclrole) = any($1::text[]))\ngroup by 1, 2, 3, 4\norder by 1, 2 nulls first, 3, 4",
+    "args": [
+      [
+        "azpgaad_test_ap2"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "owner",
+        "schema",
+        "objecttype",
+        "grantee",
+        "privileges"
+      ],
+      "rows": []
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select r.rolname as role, x.sch as schema, x.kind\nfrom (\n  select n.nspname as sch, case when c.relkind = 'S' then 'sequences' else 'tables' end as kind, c.relacl as acl, c.relowner as owner\n  from pg_class c join pg_namespace n on n.oid = c.relnamespace\n  where c.relkind in ('r', 'p', 'v', 'm', 'f', 'S') and c.relacl is not null and (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\n  union all\n  select n.nspname, 'tables', t.attacl, c.relowner\n  from pg_attribute t join pg_class c on c.oid = t.attrelid join pg_namespace n on n.oid = c.relnamespace\n  where t.attacl is not null and not t.attisdropped and (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\n  union all\n  select n.nspname, 'routines', p.proacl, p.proowner\n  from pg_proc p join pg_namespace n on n.oid = p.pronamespace\n  where p.proacl is not null and (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\n) x\ncross join lateral aclexplode(x.acl) a\njoin pg_roles r on r.oid = a.grantee\nwhere a.grantee <> x.owner and r.rolname = any($1::text[])\ngroup by 1, 2, 3\norder by 1, 2, 3",
+    "args": [
+      [
+        "azpgaad_test_ap2"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "role",
+        "schema",
+        "kind"
+      ],
+      "rows": []
     }
   },
   {
@@ -2434,7 +3319,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -2448,7 +3334,7 @@
       "rows": [
         [
           "user1@example.com",
-          "18.6"
+          "18.7"
         ]
       ]
     }
@@ -2475,7 +3361,7 @@
           "azpgaad_test_ap1",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
-          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           false
         ],
@@ -2483,15 +3369,23 @@
           "azpgaad_test_ap3",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
-          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           false
+        ],
+        [
+          "user2@example.com",
+          "user",
+          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          true
         ],
         [
           "user1@example.com",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
-          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           true
         ]
@@ -2521,6 +3415,7 @@
       [
         "azpgaad_test_ap1",
         "azpgaad_test_ap3",
+        "user2@example.com",
         "user1@example.com"
       ]
     ],
@@ -2549,11 +3444,12 @@
   {
     "db": "postgres",
     "op": "query",
-    "sql": "select r.rolname as role, d.datname as database,\n  array_agg(distinct a.privilege_type order by a.privilege_type) as privileges\nfrom pg_database d\ncross join lateral aclexplode(d.datacl) a\njoin pg_roles r on r.oid = a.grantee\nwhere r.rolname = any($1::text[]) and not d.datistemplate\ngroup by r.rolname, d.datname\norder by 1, 2",
+    "sql": "select r.rolname as role, d.datname as database,\n  array_agg(distinct a.privilege_type order by a.privilege_type) as privileges\nfrom pg_database d\ncross join lateral aclexplode(d.datacl) a\njoin pg_roles r on r.oid = a.grantee\nwhere r.rolname = any($1::text[]) and not d.datistemplate and a.grantee <> d.datdba\ngroup by r.rolname, d.datname\norder by 1, 2",
     "args": [
       [
         "azpgaad_test_ap1",
         "azpgaad_test_ap3",
+        "user2@example.com",
         "user1@example.com"
       ]
     ],
@@ -2570,15 +3466,35 @@
           [
             "CONNECT"
           ]
+        ]
+      ]
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select d.datname as name, pg_get_userbyid(d.datdba) as owner\nfrom pg_database d\nwhere not d.datistemplate\norder by d.datname",
+    "result": {
+      "columns": [
+        "name",
+        "owner"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_applydb",
+          "user1@example.com"
         ],
         [
-          "user1@example.com",
-          "azpgaad_test_applydb",
-          [
-            "CONNECT",
-            "CREATE",
-            "TEMPORARY"
-          ]
+          "azure_maintenance",
+          "azuresu"
+        ],
+        [
+          "azure_sys",
+          "azuresu"
+        ],
+        [
+          "postgres",
+          "azure_pg_admin"
         ]
       ]
     }
@@ -2608,7 +3524,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -2629,10 +3546,87 @@
       ],
       "rows": [
         [
+          "user2@example.com",
+          "user",
+          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          true
+        ],
+        [
           "user1@example.com",
           "user",
           "aaaaaaaa-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "connect",
+    "version": 180007
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "exec",
+    "sql": "create schema sales"
+  },
+  {
+    "db": "postgres",
+    "op": "connect",
+    "version": 180007
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select current_user as currentuser, current_setting('server_version') as version",
+    "result": {
+      "columns": [
+        "currentuser",
+        "version"
+      ],
+      "rows": [
+        [
+          "user1@example.com",
+          "18.7"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select t.rolname as name, t.principaltype as type, t.objectid, t.tenantid,\n  t.ismfa = 1 as ismfa, t.isadmin = 1 as isadmin\nfrom pg_catalog.pgaadauth_list_principals(false) t\nwhere (not $1::boolean or t.rolname <> current_user)\n  and not (t.rolname = any($2::text[]))\norder by t.rolname",
+    "args": [
+      false,
+      []
+    ],
+    "result": {
+      "columns": [
+        "name",
+        "type",
+        "objectid",
+        "tenantid",
+        "ismfa",
+        "isadmin"
+      ],
+      "rows": [
+        [
+          "user2@example.com",
+          "user",
           "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          true
+        ],
+        [
+          "user1@example.com",
+          "user",
+          "aaaaaaaa-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
           false,
           true
         ]
@@ -2641,7 +3635,2730 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "query",
+    "sql": "select r.rolname as name, a.objectid\nfrom pg_roles r\nleft join pg_catalog.pgaadauth_list_principals(false) a on a.rolname = r.rolname\nwhere r.rolname = any($1::text[])",
+    "args": [
+      [
+        "azpgaad_test_ap1",
+        "azpgaad_test_ap2"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "name",
+        "objectid"
+      ],
+      "rows": []
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select r.rolname as member,\n  array_agg(distinct m.rolname::text order by m.rolname::text) as roles\nfrom pg_auth_members am\njoin pg_roles m on m.oid = am.roleid\njoin pg_roles r on r.oid = am.member\nwhere r.rolname = any($1::text[])\n  and not starts_with(m.rolname, 'azure') and m.rolname <> 'replication'\ngroup by r.rolname\norder by r.rolname",
+    "args": [
+      [
+        "azpgaad_test_ap1",
+        "azpgaad_test_ap2",
+        "user2@example.com",
+        "user1@example.com"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "member",
+        "roles"
+      ],
+      "rows": []
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select r.rolname as role, d.datname as database,\n  array_agg(distinct a.privilege_type order by a.privilege_type) as privileges\nfrom pg_database d\ncross join lateral aclexplode(d.datacl) a\njoin pg_roles r on r.oid = a.grantee\nwhere r.rolname = any($1::text[]) and not d.datistemplate and a.grantee <> d.datdba\ngroup by r.rolname, d.datname\norder by 1, 2",
+    "args": [
+      [
+        "azpgaad_test_ap1",
+        "azpgaad_test_ap2",
+        "user2@example.com",
+        "user1@example.com"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "role",
+        "database",
+        "privileges"
+      ],
+      "rows": []
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select d.datname as name, pg_get_userbyid(d.datdba) as owner\nfrom pg_database d\nwhere not d.datistemplate\norder by d.datname",
+    "result": {
+      "columns": [
+        "name",
+        "owner"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_applydb",
+          "user1@example.com"
+        ],
+        [
+          "azure_maintenance",
+          "azuresu"
+        ],
+        [
+          "azure_sys",
+          "azuresu"
+        ],
+        [
+          "postgres",
+          "azure_pg_admin"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "connect",
+    "version": 180007
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select pg_get_userbyid(d.datdba) from pg_database d where d.datname = current_database()",
+    "result": {
+      "columns": [
+        "pg_get_userbyid"
+      ],
+      "rows": [
+        [
+          "user1@example.com"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select n.nspname as name, pg_get_userbyid(n.nspowner) as owner\nfrom pg_namespace n\nwhere $1::boolean or (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\norder by n.nspname",
+    "args": [
+      false
+    ],
+    "result": {
+      "columns": [
+        "name",
+        "owner"
+      ],
+      "rows": [
+        [
+          "public",
+          "azure_pg_admin"
+        ],
+        [
+          "sales",
+          "user1@example.com"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "with objs as (\n  select 'database' kind, null::text sch, d.datname::text name, null::text args, pg_get_userbyid(d.datdba) owner, 0 ord\n  from pg_database d where d.datname = current_database()\n  union all\n  select 'schema', n.nspname, n.nspname, null, pg_get_userbyid(n.nspowner), 1\n  from pg_namespace n where (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\n  union all\n  select case c.relkind when 'r' then 'table' when 'p' then 'table' when 'v' then 'view'\n                        when 'm' then 'materialized view' when 'S' then 'sequence' when 'f' then 'foreign table' end,\n         n.nspname, c.relname, null, pg_get_userbyid(c.relowner), 2\n  from pg_class c join pg_namespace n on n.oid = c.relnamespace\n  where c.relkind in ('r', 'p', 'v', 'm', 'S', 'f') and (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\n    and not exists (select 1 from pg_depend dep where dep.classid = 'pg_class'::regclass and dep.objid = c.oid\n                    and (dep.deptype = 'e' or (c.relkind = 'S' and dep.deptype in ('a', 'i'))))\n  union all\n  select case p.prokind when 'a' then 'aggregate' when 'p' then 'procedure' else 'function' end,\n         n.nspname, p.proname, pg_get_function_identity_arguments(p.oid), pg_get_userbyid(p.proowner), 3\n  from pg_proc p join pg_namespace n on n.oid = p.pronamespace\n  where (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\n    and not exists (select 1 from pg_depend dep where dep.classid = 'pg_proc'::regclass and dep.objid = p.oid and dep.deptype = 'e')\n)\nselect kind as type, sch as schema, name, args, owner\nfrom objs\norder by ord, sch, name, args",
+    "result": {
+      "columns": [
+        "type",
+        "schema",
+        "name",
+        "args",
+        "owner"
+      ],
+      "rows": [
+        [
+          "database",
+          null,
+          "azpgaad_test_applydb",
+          null,
+          "user1@example.com"
+        ],
+        [
+          "schema",
+          "public",
+          "public",
+          null,
+          "azure_pg_admin"
+        ],
+        [
+          "schema",
+          "sales",
+          "sales",
+          null,
+          "user1@example.com"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select r.rolname as role,\n  pg_has_role(current_user, r.oid, 'USAGE')\n  and case when current_setting('server_version_num')::int >= 160000\n           then pg_has_role(current_user, r.oid, 'SET') else true end as member\nfrom pg_roles r\nwhere r.rolname = any($1::text[])",
+    "args": [
+      [
+        "azpgaad_test_ap1"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "role",
+        "member"
+      ],
+      "rows": []
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "begin"
+  },
+  {
+    "db": "postgres",
+    "op": "exec",
+    "sql": "select pg_catalog.pgaadauth_create_principal_with_oid($1::text, $2::text, $3::text, $4::boolean, $5::boolean)",
+    "args": [
+      "azpgaad_test_ap1",
+      "aaaaaaaa-0000-0000-0000-000000000001",
+      "user",
+      false,
+      false
+    ]
+  },
+  {
+    "db": "postgres",
+    "op": "exec",
+    "sql": "select pg_catalog.pgaadauth_create_principal_with_oid($1::text, $2::text, $3::text, $4::boolean, $5::boolean)",
+    "args": [
+      "azpgaad_test_ap2",
+      "aaaaaaaa-0000-0000-0000-000000000001",
+      "user",
+      false,
+      false
+    ]
+  },
+  {
+    "db": "postgres",
+    "op": "exec",
+    "sql": "GRANT CONNECT ON DATABASE \"azpgaad_test_applydb\" TO \"azpgaad_test_ap2\""
+  },
+  {
+    "db": "postgres",
+    "op": "rollback"
+  },
+  {
+    "db": "postgres",
+    "op": "connect",
+    "version": 180007
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select current_user as currentuser, current_setting('server_version') as version",
+    "result": {
+      "columns": [
+        "currentuser",
+        "version"
+      ],
+      "rows": [
+        [
+          "user1@example.com",
+          "18.7"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select t.rolname as name, t.principaltype as type, t.objectid, t.tenantid,\n  t.ismfa = 1 as ismfa, t.isadmin = 1 as isadmin\nfrom pg_catalog.pgaadauth_list_principals(false) t\nwhere (not $1::boolean or t.rolname <> current_user)\n  and not (t.rolname = any($2::text[]))\norder by t.rolname",
+    "args": [
+      false,
+      []
+    ],
+    "result": {
+      "columns": [
+        "name",
+        "type",
+        "objectid",
+        "tenantid",
+        "ismfa",
+        "isadmin"
+      ],
+      "rows": [
+        [
+          "user2@example.com",
+          "user",
+          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          true
+        ],
+        [
+          "user1@example.com",
+          "user",
+          "aaaaaaaa-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select r.rolname as name, a.objectid\nfrom pg_roles r\nleft join pg_catalog.pgaadauth_list_principals(false) a on a.rolname = r.rolname\nwhere r.rolname = any($1::text[])",
+    "args": [
+      [
+        "azpgaad_test_ap1",
+        "azpgaad_test_ap2"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "name",
+        "objectid"
+      ],
+      "rows": []
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select r.rolname as member,\n  array_agg(distinct m.rolname::text order by m.rolname::text) as roles\nfrom pg_auth_members am\njoin pg_roles m on m.oid = am.roleid\njoin pg_roles r on r.oid = am.member\nwhere r.rolname = any($1::text[])\n  and not starts_with(m.rolname, 'azure') and m.rolname <> 'replication'\ngroup by r.rolname\norder by r.rolname",
+    "args": [
+      [
+        "azpgaad_test_ap1",
+        "azpgaad_test_ap2",
+        "user2@example.com",
+        "user1@example.com"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "member",
+        "roles"
+      ],
+      "rows": []
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select r.rolname as role, d.datname as database,\n  array_agg(distinct a.privilege_type order by a.privilege_type) as privileges\nfrom pg_database d\ncross join lateral aclexplode(d.datacl) a\njoin pg_roles r on r.oid = a.grantee\nwhere r.rolname = any($1::text[]) and not d.datistemplate and a.grantee <> d.datdba\ngroup by r.rolname, d.datname\norder by 1, 2",
+    "args": [
+      [
+        "azpgaad_test_ap1",
+        "azpgaad_test_ap2",
+        "user2@example.com",
+        "user1@example.com"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "role",
+        "database",
+        "privileges"
+      ],
+      "rows": []
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select d.datname as name, pg_get_userbyid(d.datdba) as owner\nfrom pg_database d\nwhere not d.datistemplate\norder by d.datname",
+    "result": {
+      "columns": [
+        "name",
+        "owner"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_applydb",
+          "user1@example.com"
+        ],
+        [
+          "azure_maintenance",
+          "azuresu"
+        ],
+        [
+          "azure_sys",
+          "azuresu"
+        ],
+        [
+          "postgres",
+          "azure_pg_admin"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "connect",
+    "version": 180007
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select pg_get_userbyid(d.datdba) from pg_database d where d.datname = current_database()",
+    "result": {
+      "columns": [
+        "pg_get_userbyid"
+      ],
+      "rows": [
+        [
+          "user1@example.com"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select n.nspname as name, pg_get_userbyid(n.nspowner) as owner\nfrom pg_namespace n\nwhere $1::boolean or (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\norder by n.nspname",
+    "args": [
+      false
+    ],
+    "result": {
+      "columns": [
+        "name",
+        "owner"
+      ],
+      "rows": [
+        [
+          "public",
+          "azure_pg_admin"
+        ],
+        [
+          "sales",
+          "user1@example.com"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "with objs as (\n  select 'database' kind, null::text sch, d.datname::text name, null::text args, pg_get_userbyid(d.datdba) owner, 0 ord\n  from pg_database d where d.datname = current_database()\n  union all\n  select 'schema', n.nspname, n.nspname, null, pg_get_userbyid(n.nspowner), 1\n  from pg_namespace n where (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\n  union all\n  select case c.relkind when 'r' then 'table' when 'p' then 'table' when 'v' then 'view'\n                        when 'm' then 'materialized view' when 'S' then 'sequence' when 'f' then 'foreign table' end,\n         n.nspname, c.relname, null, pg_get_userbyid(c.relowner), 2\n  from pg_class c join pg_namespace n on n.oid = c.relnamespace\n  where c.relkind in ('r', 'p', 'v', 'm', 'S', 'f') and (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\n    and not exists (select 1 from pg_depend dep where dep.classid = 'pg_class'::regclass and dep.objid = c.oid\n                    and (dep.deptype = 'e' or (c.relkind = 'S' and dep.deptype in ('a', 'i'))))\n  union all\n  select case p.prokind when 'a' then 'aggregate' when 'p' then 'procedure' else 'function' end,\n         n.nspname, p.proname, pg_get_function_identity_arguments(p.oid), pg_get_userbyid(p.proowner), 3\n  from pg_proc p join pg_namespace n on n.oid = p.pronamespace\n  where (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\n    and not exists (select 1 from pg_depend dep where dep.classid = 'pg_proc'::regclass and dep.objid = p.oid and dep.deptype = 'e')\n)\nselect kind as type, sch as schema, name, args, owner\nfrom objs\norder by ord, sch, name, args",
+    "result": {
+      "columns": [
+        "type",
+        "schema",
+        "name",
+        "args",
+        "owner"
+      ],
+      "rows": [
+        [
+          "database",
+          null,
+          "azpgaad_test_applydb",
+          null,
+          "user1@example.com"
+        ],
+        [
+          "schema",
+          "public",
+          "public",
+          null,
+          "azure_pg_admin"
+        ],
+        [
+          "schema",
+          "sales",
+          "sales",
+          null,
+          "user1@example.com"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select r.rolname as role,\n  pg_has_role(current_user, r.oid, 'USAGE')\n  and case when current_setting('server_version_num')::int >= 160000\n           then pg_has_role(current_user, r.oid, 'SET') else true end as member\nfrom pg_roles r\nwhere r.rolname = any($1::text[])",
+    "args": [
+      [
+        "azpgaad_test_ap1"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "role",
+        "member"
+      ],
+      "rows": []
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "begin"
+  },
+  {
+    "db": "postgres",
+    "op": "exec",
+    "sql": "select pg_catalog.pgaadauth_create_principal_with_oid($1::text, $2::text, $3::text, $4::boolean, $5::boolean)",
+    "args": [
+      "azpgaad_test_ap1",
+      "aaaaaaaa-0000-0000-0000-000000000001",
+      "user",
+      false,
+      false
+    ]
+  },
+  {
+    "db": "postgres",
+    "op": "exec",
+    "sql": "select pg_catalog.pgaadauth_create_principal_with_oid($1::text, $2::text, $3::text, $4::boolean, $5::boolean)",
+    "args": [
+      "azpgaad_test_ap2",
+      "aaaaaaaa-0000-0000-0000-000000000001",
+      "user",
+      false,
+      false
+    ]
+  },
+  {
+    "db": "postgres",
+    "op": "exec",
+    "sql": "GRANT CONNECT ON DATABASE \"azpgaad_test_applydb\" TO \"azpgaad_test_ap2\""
+  },
+  {
+    "db": "postgres",
+    "op": "commit"
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "begin"
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "exec",
+    "sql": "GRANT \"azpgaad_test_ap1\" TO CURRENT_USER"
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "exec",
+    "sql": "ALTER DATABASE \"azpgaad_test_applydb\" OWNER TO \"azpgaad_test_ap1\""
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "exec",
+    "sql": "ALTER SCHEMA \"sales\" OWNER TO \"azpgaad_test_ap1\""
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "exec",
+    "sql": "GRANT USAGE, CREATE ON SCHEMA \"public\" TO \"azpgaad_test_ap1\""
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "exec",
+    "sql": "GRANT USAGE ON SCHEMA \"public\" TO \"azpgaad_test_ap2\""
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "exec",
+    "sql": "GRANT USAGE ON SCHEMA \"sales\" TO \"azpgaad_test_ap2\""
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "exec",
+    "sql": "ALTER DEFAULT PRIVILEGES FOR ROLE \"azpgaad_test_ap1\" GRANT SELECT, INSERT ON TABLES TO \"azpgaad_test_ap2\""
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "exec",
+    "sql": "ALTER DEFAULT PRIVILEGES FOR ROLE \"azpgaad_test_ap1\" IN SCHEMA \"sales\" GRANT USAGE ON SEQUENCES TO \"azpgaad_test_ap2\""
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "exec",
+    "sql": "REVOKE \"azpgaad_test_ap1\" FROM CURRENT_USER"
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "commit"
+  },
+  {
+    "db": "postgres",
+    "op": "connect",
+    "version": 180007
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select current_user as currentuser, current_setting('server_version') as version",
+    "result": {
+      "columns": [
+        "currentuser",
+        "version"
+      ],
+      "rows": [
+        [
+          "user1@example.com",
+          "18.7"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select t.rolname as name, t.principaltype as type, t.objectid, t.tenantid,\n  t.ismfa = 1 as ismfa, t.isadmin = 1 as isadmin\nfrom pg_catalog.pgaadauth_list_principals(false) t\nwhere (not $1::boolean or t.rolname <> current_user)\n  and not (t.rolname = any($2::text[]))\norder by t.rolname",
+    "args": [
+      false,
+      []
+    ],
+    "result": {
+      "columns": [
+        "name",
+        "type",
+        "objectid",
+        "tenantid",
+        "ismfa",
+        "isadmin"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_ap1",
+          "user",
+          "aaaaaaaa-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          false
+        ],
+        [
+          "azpgaad_test_ap2",
+          "user",
+          "aaaaaaaa-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          false
+        ],
+        [
+          "user2@example.com",
+          "user",
+          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          true
+        ],
+        [
+          "user1@example.com",
+          "user",
+          "aaaaaaaa-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select r.rolname as name, a.objectid\nfrom pg_roles r\nleft join pg_catalog.pgaadauth_list_principals(false) a on a.rolname = r.rolname\nwhere r.rolname = any($1::text[])",
+    "args": [
+      [
+        "azpgaad_test_ap1",
+        "azpgaad_test_ap2"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "name",
+        "objectid"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_ap1",
+          "aaaaaaaa-0000-0000-0000-000000000001"
+        ],
+        [
+          "azpgaad_test_ap2",
+          "aaaaaaaa-0000-0000-0000-000000000001"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select r.rolname as member,\n  array_agg(distinct m.rolname::text order by m.rolname::text) as roles\nfrom pg_auth_members am\njoin pg_roles m on m.oid = am.roleid\njoin pg_roles r on r.oid = am.member\nwhere r.rolname = any($1::text[])\n  and not starts_with(m.rolname, 'azure') and m.rolname <> 'replication'\ngroup by r.rolname\norder by r.rolname",
+    "args": [
+      [
+        "azpgaad_test_ap1",
+        "azpgaad_test_ap2",
+        "user2@example.com",
+        "user1@example.com"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "member",
+        "roles"
+      ],
+      "rows": [
+        [
+          "user1@example.com",
+          [
+            "azpgaad_test_ap1",
+            "azpgaad_test_ap2"
+          ]
+        ]
+      ]
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select r.rolname as role, d.datname as database,\n  array_agg(distinct a.privilege_type order by a.privilege_type) as privileges\nfrom pg_database d\ncross join lateral aclexplode(d.datacl) a\njoin pg_roles r on r.oid = a.grantee\nwhere r.rolname = any($1::text[]) and not d.datistemplate and a.grantee <> d.datdba\ngroup by r.rolname, d.datname\norder by 1, 2",
+    "args": [
+      [
+        "azpgaad_test_ap1",
+        "azpgaad_test_ap2",
+        "user2@example.com",
+        "user1@example.com"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "role",
+        "database",
+        "privileges"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_ap2",
+          "azpgaad_test_applydb",
+          [
+            "CONNECT"
+          ]
+        ]
+      ]
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select d.datname as name, pg_get_userbyid(d.datdba) as owner\nfrom pg_database d\nwhere not d.datistemplate\norder by d.datname",
+    "result": {
+      "columns": [
+        "name",
+        "owner"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_applydb",
+          "azpgaad_test_ap1"
+        ],
+        [
+          "azure_maintenance",
+          "azuresu"
+        ],
+        [
+          "azure_sys",
+          "azuresu"
+        ],
+        [
+          "postgres",
+          "azure_pg_admin"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "connect",
+    "version": 180007
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select pg_get_userbyid(d.datdba) from pg_database d where d.datname = current_database()",
+    "result": {
+      "columns": [
+        "pg_get_userbyid"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_ap1"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select n.nspname as name, pg_get_userbyid(n.nspowner) as owner\nfrom pg_namespace n\nwhere $1::boolean or (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\norder by n.nspname",
+    "args": [
+      false
+    ],
+    "result": {
+      "columns": [
+        "name",
+        "owner"
+      ],
+      "rows": [
+        [
+          "public",
+          "azure_pg_admin"
+        ],
+        [
+          "sales",
+          "azpgaad_test_ap1"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select r.rolname as role, n.nspname as schema,\n  array_agg(distinct a.privilege_type order by a.privilege_type) as privileges\nfrom pg_namespace n\ncross join lateral aclexplode(n.nspacl) a\njoin pg_roles r on r.oid = a.grantee\nwhere (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron')) and a.grantee <> n.nspowner and r.rolname = any($1::text[])\ngroup by r.rolname, n.nspname\norder by 1, 2",
+    "args": [
+      [
+        "azpgaad_test_ap1",
+        "azpgaad_test_ap2"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "role",
+        "schema",
+        "privileges"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_ap1",
+          "public",
+          [
+            "CREATE",
+            "USAGE"
+          ]
+        ],
+        [
+          "azpgaad_test_ap2",
+          "public",
+          [
+            "USAGE"
+          ]
+        ],
+        [
+          "azpgaad_test_ap2",
+          "sales",
+          [
+            "USAGE"
+          ]
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select pg_get_userbyid(d.defaclrole) as owner, n.nspname as schema,\n  case d.defaclobjtype when 'r' then 'tables' when 'S' then 'sequences' when 'f' then 'functions'\n                       when 'T' then 'types' when 'n' then 'schemas' end as objecttype,\n  case when a.grantee = 0 then 'public' else pg_get_userbyid(a.grantee) end as grantee,\n  array_agg(distinct a.privilege_type order by a.privilege_type) as privileges\nfrom pg_default_acl d\nleft join pg_namespace n on n.oid = d.defaclnamespace\ncross join lateral aclexplode(d.defaclacl) a\nwhere a.grantee <> d.defaclrole\n  and (pg_get_userbyid(a.grantee) = any($1::text[]) or pg_get_userbyid(d.defaclrole) = any($1::text[]))\ngroup by 1, 2, 3, 4\norder by 1, 2 nulls first, 3, 4",
+    "args": [
+      [
+        "azpgaad_test_ap1",
+        "azpgaad_test_ap2"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "owner",
+        "schema",
+        "objecttype",
+        "grantee",
+        "privileges"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_ap1",
+          null,
+          "tables",
+          "azpgaad_test_ap2",
+          [
+            "INSERT",
+            "SELECT"
+          ]
+        ],
+        [
+          "azpgaad_test_ap1",
+          "sales",
+          "sequences",
+          "azpgaad_test_ap2",
+          [
+            "USAGE"
+          ]
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "with objs as (\n  select 'database' kind, null::text sch, d.datname::text name, null::text args, pg_get_userbyid(d.datdba) owner, 0 ord\n  from pg_database d where d.datname = current_database()\n  union all\n  select 'schema', n.nspname, n.nspname, null, pg_get_userbyid(n.nspowner), 1\n  from pg_namespace n where (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\n  union all\n  select case c.relkind when 'r' then 'table' when 'p' then 'table' when 'v' then 'view'\n                        when 'm' then 'materialized view' when 'S' then 'sequence' when 'f' then 'foreign table' end,\n         n.nspname, c.relname, null, pg_get_userbyid(c.relowner), 2\n  from pg_class c join pg_namespace n on n.oid = c.relnamespace\n  where c.relkind in ('r', 'p', 'v', 'm', 'S', 'f') and (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\n    and not exists (select 1 from pg_depend dep where dep.classid = 'pg_class'::regclass and dep.objid = c.oid\n                    and (dep.deptype = 'e' or (c.relkind = 'S' and dep.deptype in ('a', 'i'))))\n  union all\n  select case p.prokind when 'a' then 'aggregate' when 'p' then 'procedure' else 'function' end,\n         n.nspname, p.proname, pg_get_function_identity_arguments(p.oid), pg_get_userbyid(p.proowner), 3\n  from pg_proc p join pg_namespace n on n.oid = p.pronamespace\n  where (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\n    and not exists (select 1 from pg_depend dep where dep.classid = 'pg_proc'::regclass and dep.objid = p.oid and dep.deptype = 'e')\n)\nselect kind as type, sch as schema, name, args, owner\nfrom objs\norder by ord, sch, name, args",
+    "result": {
+      "columns": [
+        "type",
+        "schema",
+        "name",
+        "args",
+        "owner"
+      ],
+      "rows": [
+        [
+          "database",
+          null,
+          "azpgaad_test_applydb",
+          null,
+          "azpgaad_test_ap1"
+        ],
+        [
+          "schema",
+          "public",
+          "public",
+          null,
+          "azure_pg_admin"
+        ],
+        [
+          "schema",
+          "sales",
+          "sales",
+          null,
+          "azpgaad_test_ap1"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "connect",
+    "version": 180007
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "with objs as (\n  select 'database' kind, null::text sch, d.datname::text name, null::text args, pg_get_userbyid(d.datdba) owner, 0 ord\n  from pg_database d where d.datname = current_database()\n  union all\n  select 'schema', n.nspname, n.nspname, null, pg_get_userbyid(n.nspowner), 1\n  from pg_namespace n where (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\n  union all\n  select case c.relkind when 'r' then 'table' when 'p' then 'table' when 'v' then 'view'\n                        when 'm' then 'materialized view' when 'S' then 'sequence' when 'f' then 'foreign table' end,\n         n.nspname, c.relname, null, pg_get_userbyid(c.relowner), 2\n  from pg_class c join pg_namespace n on n.oid = c.relnamespace\n  where c.relkind in ('r', 'p', 'v', 'm', 'S', 'f') and (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\n    and not exists (select 1 from pg_depend dep where dep.classid = 'pg_class'::regclass and dep.objid = c.oid\n                    and (dep.deptype = 'e' or (c.relkind = 'S' and dep.deptype in ('a', 'i'))))\n  union all\n  select case p.prokind when 'a' then 'aggregate' when 'p' then 'procedure' else 'function' end,\n         n.nspname, p.proname, pg_get_function_identity_arguments(p.oid), pg_get_userbyid(p.proowner), 3\n  from pg_proc p join pg_namespace n on n.oid = p.pronamespace\n  where (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\n    and not exists (select 1 from pg_depend dep where dep.classid = 'pg_proc'::regclass and dep.objid = p.oid and dep.deptype = 'e')\n)\nselect kind as type, sch as schema, name, args, owner\nfrom objs\norder by ord, sch, name, args",
+    "result": {
+      "columns": [
+        "type",
+        "schema",
+        "name",
+        "args",
+        "owner"
+      ],
+      "rows": [
+        [
+          "database",
+          null,
+          "azpgaad_test_applydb",
+          null,
+          "azpgaad_test_ap1"
+        ],
+        [
+          "schema",
+          "public",
+          "public",
+          null,
+          "azure_pg_admin"
+        ],
+        [
+          "schema",
+          "sales",
+          "sales",
+          null,
+          "azpgaad_test_ap1"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "connect",
+    "version": 180007
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select current_setting('server_version') as version,\n  current_setting('server_version_num')::int as versionnum,\n  version() as versionstring,\n  current_user as currentuser,\n  session_user as sessionuser,\n  current_database() as database,\n  (select e.extversion from pg_extension e where e.extname = 'pgaadauth') as pgaadauthversion",
+    "result": {
+      "columns": [
+        "version",
+        "versionnum",
+        "versionstring",
+        "currentuser",
+        "sessionuser",
+        "database",
+        "pgaadauthversion"
+      ],
+      "rows": [
+        [
+          "18.7",
+          180007,
+          "PostgreSQL 18.7 on x86_64-pc-linux-gnu, compiled by gcc (GCC) 13.2.0, 64-bit",
+          "user1@example.com",
+          "user1@example.com",
+          "postgres",
+          "1.16"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select t.rolname as name, t.principaltype as type, t.objectid, t.tenantid,\n  t.ismfa = 1 as ismfa, t.isadmin = 1 as isadmin\nfrom pg_catalog.pgaadauth_list_principals(false) t\nwhere (not $1::boolean or t.rolname <> current_user)\n  and not (t.rolname = any($2::text[]))\norder by t.rolname",
+    "args": [
+      false,
+      []
+    ],
+    "result": {
+      "columns": [
+        "name",
+        "type",
+        "objectid",
+        "tenantid",
+        "ismfa",
+        "isadmin"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_ap1",
+          "user",
+          "aaaaaaaa-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          false
+        ],
+        [
+          "azpgaad_test_ap2",
+          "user",
+          "aaaaaaaa-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          false
+        ],
+        [
+          "user2@example.com",
+          "user",
+          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          true
+        ],
+        [
+          "user1@example.com",
+          "user",
+          "aaaaaaaa-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select r.rolname as rolename,\n  (select array_agg(m.rolname::text order by m.rolname)\n   from pg_auth_members am join pg_roles m on m.oid = am.roleid\n   where am.member = r.oid) as memberof,\n  case when $2::text is null then null else\n    (select array_agg(p.p order by p.ord)\n     from unnest(array['CONNECT', 'CREATE', 'TEMPORARY']) with ordinality p(p, ord)\n     where has_database_privilege(r.oid, $2::text, p.p)) end as dbprivileges,\n  a.rolname as aadname, a.principaltype as aadtype, a.objectid as aadobjectid,\n  a.tenantid as aadtenantid, a.isadmin = 1 as aadisadmin\nfrom pg_roles r\nleft join pg_catalog.pgaadauth_list_principals(false) a on a.rolname = r.rolname\nwhere $1::boolean or (not starts_with(r.rolname, 'pg_') and not starts_with(r.rolname, 'azure') and r.rolname <> 'replication')\norder by r.rolname",
+    "args": [
+      false,
+      "azpgaad_test_applydb"
+    ],
+    "result": {
+      "columns": [
+        "rolename",
+        "memberof",
+        "dbprivileges",
+        "aadname",
+        "aadtype",
+        "aadobjectid",
+        "aadtenantid",
+        "aadisadmin"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_ap1",
+          null,
+          [
+            "CONNECT",
+            "CREATE",
+            "TEMPORARY"
+          ],
+          "azpgaad_test_ap1",
+          "user",
+          "aaaaaaaa-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false
+        ],
+        [
+          "azpgaad_test_ap2",
+          null,
+          [
+            "CONNECT",
+            "TEMPORARY"
+          ],
+          "azpgaad_test_ap2",
+          "user",
+          "aaaaaaaa-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false
+        ],
+        [
+          "user2@example.com",
+          [
+            "azure_pg_admin"
+          ],
+          [
+            "CONNECT",
+            "CREATE",
+            "TEMPORARY"
+          ],
+          "user2@example.com",
+          "user",
+          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          true
+        ],
+        [
+          "user1@example.com",
+          [
+            "azpgaad_test_ap1",
+            "azpgaad_test_ap2",
+            "azure_pg_admin"
+          ],
+          [
+            "CONNECT",
+            "CREATE",
+            "TEMPORARY"
+          ],
+          "user1@example.com",
+          "user",
+          "aaaaaaaa-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          true
+        ],
+        [
+          "pgqs_secure_reader",
+          null,
+          [
+            "CONNECT",
+            "TEMPORARY"
+          ],
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "connect",
+    "version": 180007
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select r.rolname from pg_roles r where (not starts_with(r.rolname, 'pg_') and not starts_with(r.rolname, 'azure') and r.rolname <> 'replication') order by r.rolname",
+    "result": {
+      "columns": [
+        "rolname"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_ap1"
+        ],
+        [
+          "azpgaad_test_ap2"
+        ],
+        [
+          "user2@example.com"
+        ],
+        [
+          "user1@example.com"
+        ],
+        [
+          "pgqs_secure_reader"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select r.name as role, $1::text as database,\n  coalesce((select array_agg(p.p order by p.ord)\n            from unnest(array['CONNECT', 'CREATE', 'TEMPORARY']) with ordinality p(p, ord)\n            where has_database_privilege(r.name, $1::text, p.p)), '{}') as privileges\nfrom unnest($2::text[]) with ordinality r(name, ord)\norder by r.ord",
+    "args": [
+      "azpgaad_test_applydb",
+      [
+        "azpgaad_test_ap1",
+        "azpgaad_test_ap2",
+        "user2@example.com",
+        "user1@example.com",
+        "pgqs_secure_reader",
+        "public"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "role",
+        "database",
+        "privileges"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_ap1",
+          "azpgaad_test_applydb",
+          [
+            "CONNECT",
+            "CREATE",
+            "TEMPORARY"
+          ]
+        ],
+        [
+          "azpgaad_test_ap2",
+          "azpgaad_test_applydb",
+          [
+            "CONNECT",
+            "TEMPORARY"
+          ]
+        ],
+        [
+          "user2@example.com",
+          "azpgaad_test_applydb",
+          [
+            "CONNECT",
+            "CREATE",
+            "TEMPORARY"
+          ]
+        ],
+        [
+          "user1@example.com",
+          "azpgaad_test_applydb",
+          [
+            "CONNECT",
+            "CREATE",
+            "TEMPORARY"
+          ]
+        ],
+        [
+          "pgqs_secure_reader",
+          "azpgaad_test_applydb",
+          [
+            "CONNECT",
+            "TEMPORARY"
+          ]
+        ],
+        [
+          "public",
+          "azpgaad_test_applydb",
+          [
+            "CONNECT",
+            "TEMPORARY"
+          ]
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select r.name as role, n.nspname as schema, x.privs as privileges\nfrom unnest($1::text[]) with ordinality r(name, ord)\ncross join pg_namespace n\ncross join lateral (select array_agg(p.p order by p.ord) privs\n                    from unnest(array['USAGE', 'CREATE']) with ordinality p(p, ord)\n                    where has_schema_privilege(r.name, n.oid, p.p)) x\nwhere (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron')) and x.privs is not null\norder by r.ord, n.nspname",
+    "args": [
+      [
+        "azpgaad_test_ap1",
+        "azpgaad_test_ap2",
+        "user2@example.com",
+        "user1@example.com",
+        "pgqs_secure_reader",
+        "public"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "role",
+        "schema",
+        "privileges"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_ap1",
+          "public",
+          [
+            "USAGE",
+            "CREATE"
+          ]
+        ],
+        [
+          "azpgaad_test_ap1",
+          "sales",
+          [
+            "USAGE",
+            "CREATE"
+          ]
+        ],
+        [
+          "azpgaad_test_ap2",
+          "public",
+          [
+            "USAGE"
+          ]
+        ],
+        [
+          "azpgaad_test_ap2",
+          "sales",
+          [
+            "USAGE"
+          ]
+        ],
+        [
+          "user2@example.com",
+          "public",
+          [
+            "USAGE",
+            "CREATE"
+          ]
+        ],
+        [
+          "user2@example.com",
+          "sales",
+          [
+            "USAGE",
+            "CREATE"
+          ]
+        ],
+        [
+          "user1@example.com",
+          "public",
+          [
+            "USAGE",
+            "CREATE"
+          ]
+        ],
+        [
+          "user1@example.com",
+          "sales",
+          [
+            "USAGE",
+            "CREATE"
+          ]
+        ],
+        [
+          "pgqs_secure_reader",
+          "public",
+          [
+            "USAGE"
+          ]
+        ],
+        [
+          "public",
+          "public",
+          [
+            "USAGE"
+          ]
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select pg_get_userbyid(d.defaclrole) as owner, n.nspname as schema,\n  case d.defaclobjtype when 'r' then 'tables' when 'S' then 'sequences' when 'f' then 'functions'\n                       when 'T' then 'types' when 'n' then 'schemas' end as objecttype,\n  g.grantee, a.privilege_type as privilege\nfrom pg_default_acl d\nleft join pg_namespace n on n.oid = d.defaclnamespace\ncross join lateral aclexplode(d.defaclacl) a\ncross join lateral (select case when a.grantee = 0 then 'public' else pg_get_userbyid(a.grantee) end grantee) g\nwhere cardinality($1::text[]) = 0 or g.grantee = any($1::text[])\norder by 1, 2, d.defaclobjtype, g.grantee, a.privilege_type",
+    "args": [
+      []
+    ],
+    "result": {
+      "columns": [
+        "owner",
+        "schema",
+        "objecttype",
+        "grantee",
+        "privilege"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_ap1",
+          "sales",
+          "sequences",
+          "azpgaad_test_ap2",
+          "USAGE"
+        ],
+        [
+          "azpgaad_test_ap1",
+          null,
+          "tables",
+          "azpgaad_test_ap1",
+          "DELETE"
+        ],
+        [
+          "azpgaad_test_ap1",
+          null,
+          "tables",
+          "azpgaad_test_ap1",
+          "INSERT"
+        ],
+        [
+          "azpgaad_test_ap1",
+          null,
+          "tables",
+          "azpgaad_test_ap1",
+          "MAINTAIN"
+        ],
+        [
+          "azpgaad_test_ap1",
+          null,
+          "tables",
+          "azpgaad_test_ap1",
+          "REFERENCES"
+        ],
+        [
+          "azpgaad_test_ap1",
+          null,
+          "tables",
+          "azpgaad_test_ap1",
+          "SELECT"
+        ],
+        [
+          "azpgaad_test_ap1",
+          null,
+          "tables",
+          "azpgaad_test_ap1",
+          "TRIGGER"
+        ],
+        [
+          "azpgaad_test_ap1",
+          null,
+          "tables",
+          "azpgaad_test_ap1",
+          "TRUNCATE"
+        ],
+        [
+          "azpgaad_test_ap1",
+          null,
+          "tables",
+          "azpgaad_test_ap1",
+          "UPDATE"
+        ],
+        [
+          "azpgaad_test_ap1",
+          null,
+          "tables",
+          "azpgaad_test_ap2",
+          "INSERT"
+        ],
+        [
+          "azpgaad_test_ap1",
+          null,
+          "tables",
+          "azpgaad_test_ap2",
+          "SELECT"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "connect",
+    "version": 180007
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select r.rolname as name, a.objectid\nfrom pg_roles r\nleft join pg_catalog.pgaadauth_list_principals(false) a on a.rolname = r.rolname\nwhere r.rolname = any($1::text[])",
+    "args": [
+      [
+        "azpgaad_test_ap3"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "name",
+        "objectid"
+      ],
+      "rows": []
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "begin"
+  },
+  {
+    "db": "postgres",
+    "op": "exec",
+    "sql": "select pg_catalog.pgaadauth_create_principal_with_oid($1::text, $2::text, $3::text, $4::boolean, $5::boolean)",
+    "args": [
+      "azpgaad_test_ap3",
+      "aaaaaaaa-0000-0000-0000-000000000001",
+      "user",
+      false,
+      false
+    ]
+  },
+  {
+    "db": "postgres",
+    "op": "commit"
+  },
+  {
+    "db": "postgres",
+    "op": "connect",
+    "version": 180007
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select d.datname as name, pg_get_userbyid(d.datdba) as owner\nfrom pg_database d\nwhere not d.datistemplate\norder by d.datname",
+    "result": {
+      "columns": [
+        "name",
+        "owner"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_applydb",
+          "azpgaad_test_ap1"
+        ],
+        [
+          "azure_maintenance",
+          "azuresu"
+        ],
+        [
+          "azure_sys",
+          "azuresu"
+        ],
+        [
+          "postgres",
+          "azure_pg_admin"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select r.rolname as role,\n  pg_has_role(current_user, r.oid, 'USAGE')\n  and case when current_setting('server_version_num')::int >= 160000\n           then pg_has_role(current_user, r.oid, 'SET') else true end as member\nfrom pg_roles r\nwhere r.rolname = any($1::text[])",
+    "args": [
+      [
+        "azpgaad_test_ap1"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "role",
+        "member"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_ap1",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "begin"
+  },
+  {
+    "db": "postgres",
+    "op": "exec",
+    "sql": "GRANT CONNECT ON DATABASE \"azpgaad_test_applydb\" TO \"azpgaad_test_ap3\""
+  },
+  {
+    "db": "postgres",
+    "op": "commit"
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "connect",
+    "version": 180007
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select n.nspname from pg_namespace n where n.nspname = any($1::text[]) order by n.nspname",
+    "args": [
+      [
+        "sales"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "nspname"
+      ],
+      "rows": [
+        [
+          "sales"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select n.nspname as name, pg_get_userbyid(n.nspowner) as owner\nfrom pg_namespace n\nwhere $1::boolean or (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\norder by n.nspname",
+    "args": [
+      true
+    ],
+    "result": {
+      "columns": [
+        "name",
+        "owner"
+      ],
+      "rows": [
+        [
+          "information_schema",
+          "azuresu"
+        ],
+        [
+          "pg_catalog",
+          "azuresu"
+        ],
+        [
+          "pg_toast",
+          "azuresu"
+        ],
+        [
+          "public",
+          "azure_pg_admin"
+        ],
+        [
+          "sales",
+          "azpgaad_test_ap1"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select r.rolname as role,\n  pg_has_role(current_user, r.oid, 'USAGE')\n  and case when current_setting('server_version_num')::int >= 160000\n           then pg_has_role(current_user, r.oid, 'SET') else true end as member\nfrom pg_roles r\nwhere r.rolname = any($1::text[])",
+    "args": [
+      [
+        "azpgaad_test_ap1"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "role",
+        "member"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_ap1",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "begin"
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "exec",
+    "sql": "GRANT USAGE ON SCHEMA \"sales\" TO \"azpgaad_test_ap3\""
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "commit"
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "connect",
+    "version": 180007
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select n.nspname as name, pg_get_userbyid(n.nspowner) as owner\nfrom pg_namespace n\nwhere $1::boolean or (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\norder by n.nspname",
+    "args": [
+      false
+    ],
+    "result": {
+      "columns": [
+        "name",
+        "owner"
+      ],
+      "rows": [
+        [
+          "public",
+          "azure_pg_admin"
+        ],
+        [
+          "sales",
+          "azpgaad_test_ap1"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select r.rolname as role,\n  pg_has_role(current_user, r.oid, 'USAGE')\n  and case when current_setting('server_version_num')::int >= 160000\n           then pg_has_role(current_user, r.oid, 'SET') else true end as member\nfrom pg_roles r\nwhere r.rolname = any($1::text[])",
+    "args": [
+      [
+        "azpgaad_test_ap1"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "role",
+        "member"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_ap1",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "begin"
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "exec",
+    "sql": "ALTER DEFAULT PRIVILEGES FOR ROLE \"azpgaad_test_ap1\" IN SCHEMA \"public\" GRANT SELECT ON TABLES TO \"azpgaad_test_ap3\""
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "exec",
+    "sql": "ALTER DEFAULT PRIVILEGES FOR ROLE \"azpgaad_test_ap1\" IN SCHEMA \"sales\" GRANT SELECT ON TABLES TO \"azpgaad_test_ap3\""
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "commit"
+  },
+  {
+    "db": "postgres",
+    "op": "connect",
+    "version": 180007
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select current_user as currentuser, current_setting('server_version') as version",
+    "result": {
+      "columns": [
+        "currentuser",
+        "version"
+      ],
+      "rows": [
+        [
+          "user1@example.com",
+          "18.7"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select t.rolname as name, t.principaltype as type, t.objectid, t.tenantid,\n  t.ismfa = 1 as ismfa, t.isadmin = 1 as isadmin\nfrom pg_catalog.pgaadauth_list_principals(false) t\nwhere (not $1::boolean or t.rolname <> current_user)\n  and not (t.rolname = any($2::text[]))\norder by t.rolname",
+    "args": [
+      false,
+      []
+    ],
+    "result": {
+      "columns": [
+        "name",
+        "type",
+        "objectid",
+        "tenantid",
+        "ismfa",
+        "isadmin"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_ap1",
+          "user",
+          "aaaaaaaa-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          false
+        ],
+        [
+          "azpgaad_test_ap2",
+          "user",
+          "aaaaaaaa-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          false
+        ],
+        [
+          "azpgaad_test_ap3",
+          "user",
+          "aaaaaaaa-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          false
+        ],
+        [
+          "user2@example.com",
+          "user",
+          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          true
+        ],
+        [
+          "user1@example.com",
+          "user",
+          "aaaaaaaa-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select r.rolname as name, a.objectid\nfrom pg_roles r\nleft join pg_catalog.pgaadauth_list_principals(false) a on a.rolname = r.rolname\nwhere r.rolname = any($1::text[])",
+    "args": [
+      [
+        "azpgaad_test_ap1",
+        "azpgaad_test_ap2"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "name",
+        "objectid"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_ap1",
+          "aaaaaaaa-0000-0000-0000-000000000001"
+        ],
+        [
+          "azpgaad_test_ap2",
+          "aaaaaaaa-0000-0000-0000-000000000001"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select r.rolname as member,\n  array_agg(distinct m.rolname::text order by m.rolname::text) as roles\nfrom pg_auth_members am\njoin pg_roles m on m.oid = am.roleid\njoin pg_roles r on r.oid = am.member\nwhere r.rolname = any($1::text[])\n  and not starts_with(m.rolname, 'azure') and m.rolname <> 'replication'\ngroup by r.rolname\norder by r.rolname",
+    "args": [
+      [
+        "azpgaad_test_ap1",
+        "azpgaad_test_ap2",
+        "azpgaad_test_ap3",
+        "user2@example.com",
+        "user1@example.com"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "member",
+        "roles"
+      ],
+      "rows": [
+        [
+          "user1@example.com",
+          [
+            "azpgaad_test_ap1",
+            "azpgaad_test_ap2",
+            "azpgaad_test_ap3"
+          ]
+        ]
+      ]
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select r.rolname as role, d.datname as database,\n  array_agg(distinct a.privilege_type order by a.privilege_type) as privileges\nfrom pg_database d\ncross join lateral aclexplode(d.datacl) a\njoin pg_roles r on r.oid = a.grantee\nwhere r.rolname = any($1::text[]) and not d.datistemplate and a.grantee <> d.datdba\ngroup by r.rolname, d.datname\norder by 1, 2",
+    "args": [
+      [
+        "azpgaad_test_ap1",
+        "azpgaad_test_ap2",
+        "azpgaad_test_ap3",
+        "user2@example.com",
+        "user1@example.com"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "role",
+        "database",
+        "privileges"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_ap2",
+          "azpgaad_test_applydb",
+          [
+            "CONNECT"
+          ]
+        ],
+        [
+          "azpgaad_test_ap3",
+          "azpgaad_test_applydb",
+          [
+            "CONNECT"
+          ]
+        ]
+      ]
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select d.datname as name, pg_get_userbyid(d.datdba) as owner\nfrom pg_database d\nwhere not d.datistemplate\norder by d.datname",
+    "result": {
+      "columns": [
+        "name",
+        "owner"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_applydb",
+          "azpgaad_test_ap1"
+        ],
+        [
+          "azure_maintenance",
+          "azuresu"
+        ],
+        [
+          "azure_sys",
+          "azuresu"
+        ],
+        [
+          "postgres",
+          "azure_pg_admin"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "connect",
+    "version": 180007
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select pg_get_userbyid(d.datdba) from pg_database d where d.datname = current_database()",
+    "result": {
+      "columns": [
+        "pg_get_userbyid"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_ap1"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select n.nspname as name, pg_get_userbyid(n.nspowner) as owner\nfrom pg_namespace n\nwhere $1::boolean or (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\norder by n.nspname",
+    "args": [
+      false
+    ],
+    "result": {
+      "columns": [
+        "name",
+        "owner"
+      ],
+      "rows": [
+        [
+          "public",
+          "azure_pg_admin"
+        ],
+        [
+          "sales",
+          "azpgaad_test_ap1"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select r.rolname as role, n.nspname as schema,\n  array_agg(distinct a.privilege_type order by a.privilege_type) as privileges\nfrom pg_namespace n\ncross join lateral aclexplode(n.nspacl) a\njoin pg_roles r on r.oid = a.grantee\nwhere (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron')) and a.grantee <> n.nspowner and r.rolname = any($1::text[])\ngroup by r.rolname, n.nspname\norder by 1, 2",
+    "args": [
+      [
+        "azpgaad_test_ap1",
+        "azpgaad_test_ap2",
+        "azpgaad_test_ap3"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "role",
+        "schema",
+        "privileges"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_ap1",
+          "public",
+          [
+            "CREATE",
+            "USAGE"
+          ]
+        ],
+        [
+          "azpgaad_test_ap2",
+          "public",
+          [
+            "USAGE"
+          ]
+        ],
+        [
+          "azpgaad_test_ap2",
+          "sales",
+          [
+            "USAGE"
+          ]
+        ],
+        [
+          "azpgaad_test_ap3",
+          "sales",
+          [
+            "USAGE"
+          ]
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select pg_get_userbyid(d.defaclrole) as owner, n.nspname as schema,\n  case d.defaclobjtype when 'r' then 'tables' when 'S' then 'sequences' when 'f' then 'functions'\n                       when 'T' then 'types' when 'n' then 'schemas' end as objecttype,\n  case when a.grantee = 0 then 'public' else pg_get_userbyid(a.grantee) end as grantee,\n  array_agg(distinct a.privilege_type order by a.privilege_type) as privileges\nfrom pg_default_acl d\nleft join pg_namespace n on n.oid = d.defaclnamespace\ncross join lateral aclexplode(d.defaclacl) a\nwhere a.grantee <> d.defaclrole\n  and (pg_get_userbyid(a.grantee) = any($1::text[]) or pg_get_userbyid(d.defaclrole) = any($1::text[]))\ngroup by 1, 2, 3, 4\norder by 1, 2 nulls first, 3, 4",
+    "args": [
+      [
+        "azpgaad_test_ap1",
+        "azpgaad_test_ap2",
+        "azpgaad_test_ap3"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "owner",
+        "schema",
+        "objecttype",
+        "grantee",
+        "privileges"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_ap1",
+          null,
+          "tables",
+          "azpgaad_test_ap2",
+          [
+            "INSERT",
+            "SELECT"
+          ]
+        ],
+        [
+          "azpgaad_test_ap1",
+          "public",
+          "tables",
+          "azpgaad_test_ap3",
+          [
+            "SELECT"
+          ]
+        ],
+        [
+          "azpgaad_test_ap1",
+          "sales",
+          "sequences",
+          "azpgaad_test_ap2",
+          [
+            "USAGE"
+          ]
+        ],
+        [
+          "azpgaad_test_ap1",
+          "sales",
+          "tables",
+          "azpgaad_test_ap3",
+          [
+            "SELECT"
+          ]
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select r.rolname as role, x.sch as schema, x.kind\nfrom (\n  select n.nspname as sch, case when c.relkind = 'S' then 'sequences' else 'tables' end as kind, c.relacl as acl, c.relowner as owner\n  from pg_class c join pg_namespace n on n.oid = c.relnamespace\n  where c.relkind in ('r', 'p', 'v', 'm', 'f', 'S') and c.relacl is not null and (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\n  union all\n  select n.nspname, 'tables', t.attacl, c.relowner\n  from pg_attribute t join pg_class c on c.oid = t.attrelid join pg_namespace n on n.oid = c.relnamespace\n  where t.attacl is not null and not t.attisdropped and (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\n  union all\n  select n.nspname, 'routines', p.proacl, p.proowner\n  from pg_proc p join pg_namespace n on n.oid = p.pronamespace\n  where p.proacl is not null and (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\n) x\ncross join lateral aclexplode(x.acl) a\njoin pg_roles r on r.oid = a.grantee\nwhere a.grantee <> x.owner and r.rolname = any($1::text[])\ngroup by 1, 2, 3\norder by 1, 2, 3",
+    "args": [
+      [
+        "azpgaad_test_ap3"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "role",
+        "schema",
+        "kind"
+      ],
+      "rows": []
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "with objs as (\n  select 'database' kind, null::text sch, d.datname::text name, null::text args, pg_get_userbyid(d.datdba) owner, 0 ord\n  from pg_database d where d.datname = current_database()\n  union all\n  select 'schema', n.nspname, n.nspname, null, pg_get_userbyid(n.nspowner), 1\n  from pg_namespace n where (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\n  union all\n  select case c.relkind when 'r' then 'table' when 'p' then 'table' when 'v' then 'view'\n                        when 'm' then 'materialized view' when 'S' then 'sequence' when 'f' then 'foreign table' end,\n         n.nspname, c.relname, null, pg_get_userbyid(c.relowner), 2\n  from pg_class c join pg_namespace n on n.oid = c.relnamespace\n  where c.relkind in ('r', 'p', 'v', 'm', 'S', 'f') and (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\n    and not exists (select 1 from pg_depend dep where dep.classid = 'pg_class'::regclass and dep.objid = c.oid\n                    and (dep.deptype = 'e' or (c.relkind = 'S' and dep.deptype in ('a', 'i'))))\n  union all\n  select case p.prokind when 'a' then 'aggregate' when 'p' then 'procedure' else 'function' end,\n         n.nspname, p.proname, pg_get_function_identity_arguments(p.oid), pg_get_userbyid(p.proowner), 3\n  from pg_proc p join pg_namespace n on n.oid = p.pronamespace\n  where (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\n    and not exists (select 1 from pg_depend dep where dep.classid = 'pg_proc'::regclass and dep.objid = p.oid and dep.deptype = 'e')\n)\nselect kind as type, sch as schema, name, args, owner\nfrom objs\norder by ord, sch, name, args",
+    "result": {
+      "columns": [
+        "type",
+        "schema",
+        "name",
+        "args",
+        "owner"
+      ],
+      "rows": [
+        [
+          "database",
+          null,
+          "azpgaad_test_applydb",
+          null,
+          "azpgaad_test_ap1"
+        ],
+        [
+          "schema",
+          "public",
+          "public",
+          null,
+          "azure_pg_admin"
+        ],
+        [
+          "schema",
+          "sales",
+          "sales",
+          null,
+          "azpgaad_test_ap1"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select r.rolname as role,\n  pg_has_role(current_user, r.oid, 'USAGE')\n  and case when current_setting('server_version_num')::int >= 160000\n           then pg_has_role(current_user, r.oid, 'SET') else true end as member\nfrom pg_roles r\nwhere r.rolname = any($1::text[])",
+    "args": [
+      [
+        "azpgaad_test_ap1"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "role",
+        "member"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_ap1",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "begin"
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "exec",
+    "sql": "ALTER DEFAULT PRIVILEGES FOR ROLE \"azpgaad_test_ap1\" IN SCHEMA \"sales\" REVOKE USAGE ON SEQUENCES FROM \"azpgaad_test_ap2\""
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "exec",
+    "sql": "REVOKE ALL ON SCHEMA \"sales\" FROM \"azpgaad_test_ap3\""
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "exec",
+    "sql": "ALTER DEFAULT PRIVILEGES FOR ROLE \"azpgaad_test_ap1\" IN SCHEMA \"public\" REVOKE ALL ON TABLES FROM \"azpgaad_test_ap3\""
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "exec",
+    "sql": "ALTER DEFAULT PRIVILEGES FOR ROLE \"azpgaad_test_ap1\" IN SCHEMA \"sales\" REVOKE ALL ON TABLES FROM \"azpgaad_test_ap3\""
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "exec",
+    "sql": "REVOKE CONNECT ON DATABASE \"azpgaad_test_applydb\" FROM \"azpgaad_test_ap3\""
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "exec",
+    "sql": "DROP ROLE \"azpgaad_test_ap3\""
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "rollback"
+  },
+  {
+    "db": "postgres",
+    "op": "connect",
+    "version": 180007
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select current_user as currentuser, current_setting('server_version') as version",
+    "result": {
+      "columns": [
+        "currentuser",
+        "version"
+      ],
+      "rows": [
+        [
+          "user1@example.com",
+          "18.7"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select t.rolname as name, t.principaltype as type, t.objectid, t.tenantid,\n  t.ismfa = 1 as ismfa, t.isadmin = 1 as isadmin\nfrom pg_catalog.pgaadauth_list_principals(false) t\nwhere (not $1::boolean or t.rolname <> current_user)\n  and not (t.rolname = any($2::text[]))\norder by t.rolname",
+    "args": [
+      false,
+      []
+    ],
+    "result": {
+      "columns": [
+        "name",
+        "type",
+        "objectid",
+        "tenantid",
+        "ismfa",
+        "isadmin"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_ap1",
+          "user",
+          "aaaaaaaa-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          false
+        ],
+        [
+          "azpgaad_test_ap2",
+          "user",
+          "aaaaaaaa-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          false
+        ],
+        [
+          "azpgaad_test_ap3",
+          "user",
+          "aaaaaaaa-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          false
+        ],
+        [
+          "user2@example.com",
+          "user",
+          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          true
+        ],
+        [
+          "user1@example.com",
+          "user",
+          "aaaaaaaa-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select r.rolname as name, a.objectid\nfrom pg_roles r\nleft join pg_catalog.pgaadauth_list_principals(false) a on a.rolname = r.rolname\nwhere r.rolname = any($1::text[])",
+    "args": [
+      [
+        "azpgaad_test_ap1",
+        "azpgaad_test_ap2"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "name",
+        "objectid"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_ap1",
+          "aaaaaaaa-0000-0000-0000-000000000001"
+        ],
+        [
+          "azpgaad_test_ap2",
+          "aaaaaaaa-0000-0000-0000-000000000001"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select r.rolname as member,\n  array_agg(distinct m.rolname::text order by m.rolname::text) as roles\nfrom pg_auth_members am\njoin pg_roles m on m.oid = am.roleid\njoin pg_roles r on r.oid = am.member\nwhere r.rolname = any($1::text[])\n  and not starts_with(m.rolname, 'azure') and m.rolname <> 'replication'\ngroup by r.rolname\norder by r.rolname",
+    "args": [
+      [
+        "azpgaad_test_ap1",
+        "azpgaad_test_ap2",
+        "azpgaad_test_ap3",
+        "user2@example.com",
+        "user1@example.com"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "member",
+        "roles"
+      ],
+      "rows": [
+        [
+          "user1@example.com",
+          [
+            "azpgaad_test_ap1",
+            "azpgaad_test_ap2",
+            "azpgaad_test_ap3"
+          ]
+        ]
+      ]
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select r.rolname as role, d.datname as database,\n  array_agg(distinct a.privilege_type order by a.privilege_type) as privileges\nfrom pg_database d\ncross join lateral aclexplode(d.datacl) a\njoin pg_roles r on r.oid = a.grantee\nwhere r.rolname = any($1::text[]) and not d.datistemplate and a.grantee <> d.datdba\ngroup by r.rolname, d.datname\norder by 1, 2",
+    "args": [
+      [
+        "azpgaad_test_ap1",
+        "azpgaad_test_ap2",
+        "azpgaad_test_ap3",
+        "user2@example.com",
+        "user1@example.com"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "role",
+        "database",
+        "privileges"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_ap2",
+          "azpgaad_test_applydb",
+          [
+            "CONNECT"
+          ]
+        ],
+        [
+          "azpgaad_test_ap3",
+          "azpgaad_test_applydb",
+          [
+            "CONNECT"
+          ]
+        ]
+      ]
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select d.datname as name, pg_get_userbyid(d.datdba) as owner\nfrom pg_database d\nwhere not d.datistemplate\norder by d.datname",
+    "result": {
+      "columns": [
+        "name",
+        "owner"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_applydb",
+          "azpgaad_test_ap1"
+        ],
+        [
+          "azure_maintenance",
+          "azuresu"
+        ],
+        [
+          "azure_sys",
+          "azuresu"
+        ],
+        [
+          "postgres",
+          "azure_pg_admin"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "connect",
+    "version": 180007
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select pg_get_userbyid(d.datdba) from pg_database d where d.datname = current_database()",
+    "result": {
+      "columns": [
+        "pg_get_userbyid"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_ap1"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select n.nspname as name, pg_get_userbyid(n.nspowner) as owner\nfrom pg_namespace n\nwhere $1::boolean or (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\norder by n.nspname",
+    "args": [
+      false
+    ],
+    "result": {
+      "columns": [
+        "name",
+        "owner"
+      ],
+      "rows": [
+        [
+          "public",
+          "azure_pg_admin"
+        ],
+        [
+          "sales",
+          "azpgaad_test_ap1"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select r.rolname as role, n.nspname as schema,\n  array_agg(distinct a.privilege_type order by a.privilege_type) as privileges\nfrom pg_namespace n\ncross join lateral aclexplode(n.nspacl) a\njoin pg_roles r on r.oid = a.grantee\nwhere (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron')) and a.grantee <> n.nspowner and r.rolname = any($1::text[])\ngroup by r.rolname, n.nspname\norder by 1, 2",
+    "args": [
+      [
+        "azpgaad_test_ap1",
+        "azpgaad_test_ap2",
+        "azpgaad_test_ap3"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "role",
+        "schema",
+        "privileges"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_ap1",
+          "public",
+          [
+            "CREATE",
+            "USAGE"
+          ]
+        ],
+        [
+          "azpgaad_test_ap2",
+          "public",
+          [
+            "USAGE"
+          ]
+        ],
+        [
+          "azpgaad_test_ap2",
+          "sales",
+          [
+            "USAGE"
+          ]
+        ],
+        [
+          "azpgaad_test_ap3",
+          "sales",
+          [
+            "USAGE"
+          ]
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select pg_get_userbyid(d.defaclrole) as owner, n.nspname as schema,\n  case d.defaclobjtype when 'r' then 'tables' when 'S' then 'sequences' when 'f' then 'functions'\n                       when 'T' then 'types' when 'n' then 'schemas' end as objecttype,\n  case when a.grantee = 0 then 'public' else pg_get_userbyid(a.grantee) end as grantee,\n  array_agg(distinct a.privilege_type order by a.privilege_type) as privileges\nfrom pg_default_acl d\nleft join pg_namespace n on n.oid = d.defaclnamespace\ncross join lateral aclexplode(d.defaclacl) a\nwhere a.grantee <> d.defaclrole\n  and (pg_get_userbyid(a.grantee) = any($1::text[]) or pg_get_userbyid(d.defaclrole) = any($1::text[]))\ngroup by 1, 2, 3, 4\norder by 1, 2 nulls first, 3, 4",
+    "args": [
+      [
+        "azpgaad_test_ap1",
+        "azpgaad_test_ap2",
+        "azpgaad_test_ap3"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "owner",
+        "schema",
+        "objecttype",
+        "grantee",
+        "privileges"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_ap1",
+          null,
+          "tables",
+          "azpgaad_test_ap2",
+          [
+            "INSERT",
+            "SELECT"
+          ]
+        ],
+        [
+          "azpgaad_test_ap1",
+          "public",
+          "tables",
+          "azpgaad_test_ap3",
+          [
+            "SELECT"
+          ]
+        ],
+        [
+          "azpgaad_test_ap1",
+          "sales",
+          "sequences",
+          "azpgaad_test_ap2",
+          [
+            "USAGE"
+          ]
+        ],
+        [
+          "azpgaad_test_ap1",
+          "sales",
+          "tables",
+          "azpgaad_test_ap3",
+          [
+            "SELECT"
+          ]
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select r.rolname as role, x.sch as schema, x.kind\nfrom (\n  select n.nspname as sch, case when c.relkind = 'S' then 'sequences' else 'tables' end as kind, c.relacl as acl, c.relowner as owner\n  from pg_class c join pg_namespace n on n.oid = c.relnamespace\n  where c.relkind in ('r', 'p', 'v', 'm', 'f', 'S') and c.relacl is not null and (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\n  union all\n  select n.nspname, 'tables', t.attacl, c.relowner\n  from pg_attribute t join pg_class c on c.oid = t.attrelid join pg_namespace n on n.oid = c.relnamespace\n  where t.attacl is not null and not t.attisdropped and (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\n  union all\n  select n.nspname, 'routines', p.proacl, p.proowner\n  from pg_proc p join pg_namespace n on n.oid = p.pronamespace\n  where p.proacl is not null and (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\n) x\ncross join lateral aclexplode(x.acl) a\njoin pg_roles r on r.oid = a.grantee\nwhere a.grantee <> x.owner and r.rolname = any($1::text[])\ngroup by 1, 2, 3\norder by 1, 2, 3",
+    "args": [
+      [
+        "azpgaad_test_ap3"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "role",
+        "schema",
+        "kind"
+      ],
+      "rows": []
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "with objs as (\n  select 'database' kind, null::text sch, d.datname::text name, null::text args, pg_get_userbyid(d.datdba) owner, 0 ord\n  from pg_database d where d.datname = current_database()\n  union all\n  select 'schema', n.nspname, n.nspname, null, pg_get_userbyid(n.nspowner), 1\n  from pg_namespace n where (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\n  union all\n  select case c.relkind when 'r' then 'table' when 'p' then 'table' when 'v' then 'view'\n                        when 'm' then 'materialized view' when 'S' then 'sequence' when 'f' then 'foreign table' end,\n         n.nspname, c.relname, null, pg_get_userbyid(c.relowner), 2\n  from pg_class c join pg_namespace n on n.oid = c.relnamespace\n  where c.relkind in ('r', 'p', 'v', 'm', 'S', 'f') and (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\n    and not exists (select 1 from pg_depend dep where dep.classid = 'pg_class'::regclass and dep.objid = c.oid\n                    and (dep.deptype = 'e' or (c.relkind = 'S' and dep.deptype in ('a', 'i'))))\n  union all\n  select case p.prokind when 'a' then 'aggregate' when 'p' then 'procedure' else 'function' end,\n         n.nspname, p.proname, pg_get_function_identity_arguments(p.oid), pg_get_userbyid(p.proowner), 3\n  from pg_proc p join pg_namespace n on n.oid = p.pronamespace\n  where (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\n    and not exists (select 1 from pg_depend dep where dep.classid = 'pg_proc'::regclass and dep.objid = p.oid and dep.deptype = 'e')\n)\nselect kind as type, sch as schema, name, args, owner\nfrom objs\norder by ord, sch, name, args",
+    "result": {
+      "columns": [
+        "type",
+        "schema",
+        "name",
+        "args",
+        "owner"
+      ],
+      "rows": [
+        [
+          "database",
+          null,
+          "azpgaad_test_applydb",
+          null,
+          "azpgaad_test_ap1"
+        ],
+        [
+          "schema",
+          "public",
+          "public",
+          null,
+          "azure_pg_admin"
+        ],
+        [
+          "schema",
+          "sales",
+          "sales",
+          null,
+          "azpgaad_test_ap1"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "query",
+    "sql": "select r.rolname as role,\n  pg_has_role(current_user, r.oid, 'USAGE')\n  and case when current_setting('server_version_num')::int >= 160000\n           then pg_has_role(current_user, r.oid, 'SET') else true end as member\nfrom pg_roles r\nwhere r.rolname = any($1::text[])",
+    "args": [
+      [
+        "azpgaad_test_ap1"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "role",
+        "member"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_ap1",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "begin"
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "exec",
+    "sql": "ALTER DEFAULT PRIVILEGES FOR ROLE \"azpgaad_test_ap1\" IN SCHEMA \"sales\" REVOKE USAGE ON SEQUENCES FROM \"azpgaad_test_ap2\""
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "exec",
+    "sql": "REVOKE ALL ON SCHEMA \"sales\" FROM \"azpgaad_test_ap3\""
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "exec",
+    "sql": "ALTER DEFAULT PRIVILEGES FOR ROLE \"azpgaad_test_ap1\" IN SCHEMA \"public\" REVOKE ALL ON TABLES FROM \"azpgaad_test_ap3\""
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "exec",
+    "sql": "ALTER DEFAULT PRIVILEGES FOR ROLE \"azpgaad_test_ap1\" IN SCHEMA \"sales\" REVOKE ALL ON TABLES FROM \"azpgaad_test_ap3\""
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "exec",
+    "sql": "REVOKE CONNECT ON DATABASE \"azpgaad_test_applydb\" FROM \"azpgaad_test_ap3\""
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "exec",
+    "sql": "DROP ROLE \"azpgaad_test_ap3\""
+  },
+  {
+    "db": "azpgaad_test_applydb",
+    "op": "commit"
+  },
+  {
+    "db": "postgres",
+    "op": "connect",
+    "version": 180007
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select t.rolname as name, t.principaltype as type, t.objectid, t.tenantid,\n  t.ismfa = 1 as ismfa, t.isadmin = 1 as isadmin\nfrom pg_catalog.pgaadauth_list_principals(false) t\nwhere (not $1::boolean or t.rolname <> current_user)\n  and not (t.rolname = any($2::text[]))\norder by t.rolname",
+    "args": [
+      false,
+      []
+    ],
+    "result": {
+      "columns": [
+        "name",
+        "type",
+        "objectid",
+        "tenantid",
+        "ismfa",
+        "isadmin"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_ap1",
+          "user",
+          "aaaaaaaa-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          false
+        ],
+        [
+          "azpgaad_test_ap2",
+          "user",
+          "aaaaaaaa-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          false
+        ],
+        [
+          "user2@example.com",
+          "user",
+          "ffffffff-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          true
+        ],
+        [
+          "user1@example.com",
+          "user",
+          "aaaaaaaa-0000-0000-0000-000000000001",
+          "ffffffff-0000-0000-0000-000000000002",
+          false,
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -2650,7 +6367,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -2659,7 +6377,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -2668,7 +6387,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",

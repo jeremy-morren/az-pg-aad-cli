@@ -364,6 +364,488 @@ exit 0
 --- stdout
 []
 
+! sql azpgaad_test_applydb: create schema sales
+
+$ azpgaad apply --spec '{"principals":[{"name":"azpgaad_test_ap1","oid":"aaaaaaaa-0000-0000-0000-000000000001","type":"user","databases":{"azpgaad_test_applydb":{"privileges":["CONNECT","CREATE"],"schemas":{"*":["ALL"]}}}},{"name":"azpgaad_test_ap2","oid":"aaaaaaaa-0000-0000-0000-000000000001","type":"user","databases":{"azpgaad_test_applydb":{"privileges":["connect"],"schemas":{"*":["usage"]},"defaultPrivileges":[{"on":"tables","privileges":["select","insert"],"forRoles":["azpgaad_test_ap1"]},{"on":"sequences","privileges":["usage"],"forRoles":["azpgaad_test_ap1"],"schemas":["sales"]}]}}}],"databases":{"azpgaad_test_applydb":{"owner":"azpgaad_test_ap1"}}}' --dry-run
+exit 0
+--- stdout
+[
+  {
+    "op": "+",
+    "principal": "azpgaad_test_ap1",
+    "what": "principal (user aaaaaaaa-0000-0000-0000-000000000001)",
+    "sql": "select pg_catalog.pgaadauth_create_principal_with_oid('azpgaad_test_ap1'::text, 'aaaaaaaa-0000-0000-0000-000000000001'::text, 'user'::text, false::boolean, false::boolean)"
+  },
+  {
+    "op": "+",
+    "principal": "azpgaad_test_ap2",
+    "what": "principal (user aaaaaaaa-0000-0000-0000-000000000001)",
+    "sql": "select pg_catalog.pgaadauth_create_principal_with_oid('azpgaad_test_ap2'::text, 'aaaaaaaa-0000-0000-0000-000000000001'::text, 'user'::text, false::boolean, false::boolean)"
+  },
+  {
+    "op": "+",
+    "principal": "azpgaad_test_ap2",
+    "what": "CONNECT on database azpgaad_test_applydb",
+    "sql": "GRANT CONNECT ON DATABASE \"azpgaad_test_applydb\" TO \"azpgaad_test_ap2\""
+  },
+  {
+    "op": "~",
+    "principal": "user1@example.com",
+    "database": "azpgaad_test_applydb",
+    "what": "temporary membership (GRANT \"azpgaad_test_ap1\" TO CURRENT_USER)",
+    "sql": "GRANT \"azpgaad_test_ap1\" TO CURRENT_USER"
+  },
+  {
+    "op": "~",
+    "principal": "azpgaad_test_ap1",
+    "database": "azpgaad_test_applydb",
+    "what": "owner of database azpgaad_test_applydb (was user1@example.com)",
+    "sql": "ALTER DATABASE \"azpgaad_test_applydb\" OWNER TO \"azpgaad_test_ap1\""
+  },
+  {
+    "op": "~",
+    "principal": "azpgaad_test_ap1",
+    "database": "azpgaad_test_applydb",
+    "what": "owner of schema sales (was user1@example.com)",
+    "sql": "ALTER SCHEMA \"sales\" OWNER TO \"azpgaad_test_ap1\""
+  },
+  {
+    "op": "+",
+    "principal": "azpgaad_test_ap1",
+    "database": "azpgaad_test_applydb",
+    "what": "USAGE, CREATE on schema public",
+    "sql": "GRANT USAGE, CREATE ON SCHEMA \"public\" TO \"azpgaad_test_ap1\""
+  },
+  {
+    "op": "+",
+    "principal": "azpgaad_test_ap2",
+    "database": "azpgaad_test_applydb",
+    "what": "USAGE on schema public",
+    "sql": "GRANT USAGE ON SCHEMA \"public\" TO \"azpgaad_test_ap2\""
+  },
+  {
+    "op": "+",
+    "principal": "azpgaad_test_ap2",
+    "database": "azpgaad_test_applydb",
+    "what": "USAGE on schema sales",
+    "sql": "GRANT USAGE ON SCHEMA \"sales\" TO \"azpgaad_test_ap2\""
+  },
+  {
+    "op": "+",
+    "principal": "azpgaad_test_ap2",
+    "database": "azpgaad_test_applydb",
+    "what": "default SELECT, INSERT on tables created by azpgaad_test_ap1",
+    "sql": "ALTER DEFAULT PRIVILEGES FOR ROLE \"azpgaad_test_ap1\" GRANT SELECT, INSERT ON TABLES TO \"azpgaad_test_ap2\""
+  },
+  {
+    "op": "+",
+    "principal": "azpgaad_test_ap2",
+    "database": "azpgaad_test_applydb",
+    "what": "default USAGE on sequences created by azpgaad_test_ap1 in schema sales",
+    "sql": "ALTER DEFAULT PRIVILEGES FOR ROLE \"azpgaad_test_ap1\" IN SCHEMA \"sales\" GRANT USAGE ON SEQUENCES TO \"azpgaad_test_ap2\""
+  },
+  {
+    "op": "~",
+    "principal": "user1@example.com",
+    "database": "azpgaad_test_applydb",
+    "what": "temporary membership (REVOKE \"azpgaad_test_ap1\" FROM CURRENT_USER)",
+    "sql": "REVOKE \"azpgaad_test_ap1\" FROM CURRENT_USER"
+  }
+]
+--- stderr
+azpgaad: not checked in database azpgaad_test_applydb: the statements need principals that --dry-run doesn't create
+azpgaad: 12 change(s) checked and rolled back (--dry-run)
+
+$ azpgaad apply --spec '{"principals":[{"name":"azpgaad_test_ap1","oid":"aaaaaaaa-0000-0000-0000-000000000001","type":"user","databases":{"azpgaad_test_applydb":{"privileges":["CONNECT","CREATE"],"schemas":{"*":["ALL"]}}}},{"name":"azpgaad_test_ap2","oid":"aaaaaaaa-0000-0000-0000-000000000001","type":"user","databases":{"azpgaad_test_applydb":{"privileges":["connect"],"schemas":{"*":["usage"]},"defaultPrivileges":[{"on":"tables","privileges":["select","insert"],"forRoles":["azpgaad_test_ap1"]},{"on":"sequences","privileges":["usage"],"forRoles":["azpgaad_test_ap1"],"schemas":["sales"]}]}}}],"databases":{"azpgaad_test_applydb":{"owner":"azpgaad_test_ap1"}}}' --echo
+exit 0
+--- stdout
+[
+  {
+    "op": "+",
+    "principal": "azpgaad_test_ap1",
+    "what": "principal (user aaaaaaaa-0000-0000-0000-000000000001)",
+    "sql": "select pg_catalog.pgaadauth_create_principal_with_oid('azpgaad_test_ap1'::text, 'aaaaaaaa-0000-0000-0000-000000000001'::text, 'user'::text, false::boolean, false::boolean)"
+  },
+  {
+    "op": "+",
+    "principal": "azpgaad_test_ap2",
+    "what": "principal (user aaaaaaaa-0000-0000-0000-000000000001)",
+    "sql": "select pg_catalog.pgaadauth_create_principal_with_oid('azpgaad_test_ap2'::text, 'aaaaaaaa-0000-0000-0000-000000000001'::text, 'user'::text, false::boolean, false::boolean)"
+  },
+  {
+    "op": "+",
+    "principal": "azpgaad_test_ap2",
+    "what": "CONNECT on database azpgaad_test_applydb",
+    "sql": "GRANT CONNECT ON DATABASE \"azpgaad_test_applydb\" TO \"azpgaad_test_ap2\""
+  },
+  {
+    "op": "~",
+    "principal": "user1@example.com",
+    "database": "azpgaad_test_applydb",
+    "what": "temporary membership (GRANT \"azpgaad_test_ap1\" TO CURRENT_USER)",
+    "sql": "GRANT \"azpgaad_test_ap1\" TO CURRENT_USER"
+  },
+  {
+    "op": "~",
+    "principal": "azpgaad_test_ap1",
+    "database": "azpgaad_test_applydb",
+    "what": "owner of database azpgaad_test_applydb (was user1@example.com)",
+    "sql": "ALTER DATABASE \"azpgaad_test_applydb\" OWNER TO \"azpgaad_test_ap1\""
+  },
+  {
+    "op": "~",
+    "principal": "azpgaad_test_ap1",
+    "database": "azpgaad_test_applydb",
+    "what": "owner of schema sales (was user1@example.com)",
+    "sql": "ALTER SCHEMA \"sales\" OWNER TO \"azpgaad_test_ap1\""
+  },
+  {
+    "op": "+",
+    "principal": "azpgaad_test_ap1",
+    "database": "azpgaad_test_applydb",
+    "what": "USAGE, CREATE on schema public",
+    "sql": "GRANT USAGE, CREATE ON SCHEMA \"public\" TO \"azpgaad_test_ap1\""
+  },
+  {
+    "op": "+",
+    "principal": "azpgaad_test_ap2",
+    "database": "azpgaad_test_applydb",
+    "what": "USAGE on schema public",
+    "sql": "GRANT USAGE ON SCHEMA \"public\" TO \"azpgaad_test_ap2\""
+  },
+  {
+    "op": "+",
+    "principal": "azpgaad_test_ap2",
+    "database": "azpgaad_test_applydb",
+    "what": "USAGE on schema sales",
+    "sql": "GRANT USAGE ON SCHEMA \"sales\" TO \"azpgaad_test_ap2\""
+  },
+  {
+    "op": "+",
+    "principal": "azpgaad_test_ap2",
+    "database": "azpgaad_test_applydb",
+    "what": "default SELECT, INSERT on tables created by azpgaad_test_ap1",
+    "sql": "ALTER DEFAULT PRIVILEGES FOR ROLE \"azpgaad_test_ap1\" GRANT SELECT, INSERT ON TABLES TO \"azpgaad_test_ap2\""
+  },
+  {
+    "op": "+",
+    "principal": "azpgaad_test_ap2",
+    "database": "azpgaad_test_applydb",
+    "what": "default USAGE on sequences created by azpgaad_test_ap1 in schema sales",
+    "sql": "ALTER DEFAULT PRIVILEGES FOR ROLE \"azpgaad_test_ap1\" IN SCHEMA \"sales\" GRANT USAGE ON SEQUENCES TO \"azpgaad_test_ap2\""
+  },
+  {
+    "op": "~",
+    "principal": "user1@example.com",
+    "database": "azpgaad_test_applydb",
+    "what": "temporary membership (REVOKE \"azpgaad_test_ap1\" FROM CURRENT_USER)",
+    "sql": "REVOKE \"azpgaad_test_ap1\" FROM CURRENT_USER"
+  }
+]
+--- stderr
+-- [postgres]
+BEGIN;
+select pg_catalog.pgaadauth_create_principal_with_oid('azpgaad_test_ap1'::text, 'aaaaaaaa-0000-0000-0000-000000000001'::text, 'user'::text, false::boolean, false::boolean);
+select pg_catalog.pgaadauth_create_principal_with_oid('azpgaad_test_ap2'::text, 'aaaaaaaa-0000-0000-0000-000000000001'::text, 'user'::text, false::boolean, false::boolean);
+GRANT CONNECT ON DATABASE "azpgaad_test_applydb" TO "azpgaad_test_ap2";
+COMMIT;
+-- [azpgaad_test_applydb]
+BEGIN;
+GRANT "azpgaad_test_ap1" TO CURRENT_USER;
+ALTER DATABASE "azpgaad_test_applydb" OWNER TO "azpgaad_test_ap1";
+ALTER SCHEMA "sales" OWNER TO "azpgaad_test_ap1";
+GRANT USAGE, CREATE ON SCHEMA "public" TO "azpgaad_test_ap1";
+GRANT USAGE ON SCHEMA "public" TO "azpgaad_test_ap2";
+GRANT USAGE ON SCHEMA "sales" TO "azpgaad_test_ap2";
+ALTER DEFAULT PRIVILEGES FOR ROLE "azpgaad_test_ap1" GRANT SELECT, INSERT ON TABLES TO "azpgaad_test_ap2";
+ALTER DEFAULT PRIVILEGES FOR ROLE "azpgaad_test_ap1" IN SCHEMA "sales" GRANT USAGE ON SEQUENCES TO "azpgaad_test_ap2";
+REVOKE "azpgaad_test_ap1" FROM CURRENT_USER;
+COMMIT;
+azpgaad: 12 change(s) applied
+
+$ azpgaad apply --spec '{"principals":[{"name":"azpgaad_test_ap1","oid":"aaaaaaaa-0000-0000-0000-000000000001","type":"user","databases":{"azpgaad_test_applydb":{"privileges":["CONNECT","CREATE"],"schemas":{"*":["ALL"]}}}},{"name":"azpgaad_test_ap2","oid":"aaaaaaaa-0000-0000-0000-000000000001","type":"user","databases":{"azpgaad_test_applydb":{"privileges":["connect"],"schemas":{"*":["usage"]},"defaultPrivileges":[{"on":"tables","privileges":["select","insert"],"forRoles":["azpgaad_test_ap1"]},{"on":"sequences","privileges":["usage"],"forRoles":["azpgaad_test_ap1"],"schemas":["sales"]}]}}}],"databases":{"azpgaad_test_applydb":{"owner":"azpgaad_test_ap1"}}}'
+exit 0
+--- stdout
+[]
+--- stderr
+azpgaad: no changes
+
+$ azpgaad owner list --database azpgaad_test_applydb
+exit 0
+--- stdout
+[
+  {
+    "type": "database",
+    "schema": null,
+    "name": "azpgaad_test_applydb",
+    "args": null,
+    "owner": "azpgaad_test_ap1"
+  },
+  {
+    "type": "schema",
+    "schema": "public",
+    "name": "public",
+    "args": null,
+    "owner": "azure_pg_admin"
+  },
+  {
+    "type": "schema",
+    "schema": "sales",
+    "name": "sales",
+    "args": null,
+    "owner": "azpgaad_test_ap1"
+  }
+]
+
+$ azpgaad report --database azpgaad_test_applydb --query "{schema: privileges.schema[?starts_with(role, 'azpgaad_test_')], default: privileges.default[?starts_with(grantee, 'azpgaad_test_')]}"
+exit 0
+--- stdout
+{
+  "default": [
+    {
+      "grantee": "azpgaad_test_ap2",
+      "objectType": "sequences",
+      "owner": "azpgaad_test_ap1",
+      "privilege": "USAGE",
+      "schema": "sales"
+    },
+    {
+      "grantee": "azpgaad_test_ap1",
+      "objectType": "tables",
+      "owner": "azpgaad_test_ap1",
+      "privilege": "DELETE",
+      "schema": null
+    },
+    {
+      "grantee": "azpgaad_test_ap1",
+      "objectType": "tables",
+      "owner": "azpgaad_test_ap1",
+      "privilege": "INSERT",
+      "schema": null
+    },
+    {
+      "grantee": "azpgaad_test_ap1",
+      "objectType": "tables",
+      "owner": "azpgaad_test_ap1",
+      "privilege": "MAINTAIN",
+      "schema": null
+    },
+    {
+      "grantee": "azpgaad_test_ap1",
+      "objectType": "tables",
+      "owner": "azpgaad_test_ap1",
+      "privilege": "REFERENCES",
+      "schema": null
+    },
+    {
+      "grantee": "azpgaad_test_ap1",
+      "objectType": "tables",
+      "owner": "azpgaad_test_ap1",
+      "privilege": "SELECT",
+      "schema": null
+    },
+    {
+      "grantee": "azpgaad_test_ap1",
+      "objectType": "tables",
+      "owner": "azpgaad_test_ap1",
+      "privilege": "TRIGGER",
+      "schema": null
+    },
+    {
+      "grantee": "azpgaad_test_ap1",
+      "objectType": "tables",
+      "owner": "azpgaad_test_ap1",
+      "privilege": "TRUNCATE",
+      "schema": null
+    },
+    {
+      "grantee": "azpgaad_test_ap1",
+      "objectType": "tables",
+      "owner": "azpgaad_test_ap1",
+      "privilege": "UPDATE",
+      "schema": null
+    },
+    {
+      "grantee": "azpgaad_test_ap2",
+      "objectType": "tables",
+      "owner": "azpgaad_test_ap1",
+      "privilege": "INSERT",
+      "schema": null
+    },
+    {
+      "grantee": "azpgaad_test_ap2",
+      "objectType": "tables",
+      "owner": "azpgaad_test_ap1",
+      "privilege": "SELECT",
+      "schema": null
+    }
+  ],
+  "schema": [
+    {
+      "privileges": [
+        "USAGE",
+        "CREATE"
+      ],
+      "role": "azpgaad_test_ap1",
+      "schema": "public"
+    },
+    {
+      "privileges": [
+        "USAGE",
+        "CREATE"
+      ],
+      "role": "azpgaad_test_ap1",
+      "schema": "sales"
+    },
+    {
+      "privileges": [
+        "USAGE"
+      ],
+      "role": "azpgaad_test_ap2",
+      "schema": "public"
+    },
+    {
+      "privileges": [
+        "USAGE"
+      ],
+      "role": "azpgaad_test_ap2",
+      "schema": "sales"
+    }
+  ]
+}
+
+$ azpgaad role create --name azpgaad_test_ap3 --oid aaaaaaaa-0000-0000-0000-000000000001 --type user --query "principals[0].action"
+exit 0
+--- stdout
+"created"
+
+$ azpgaad db grant --name azpgaad_test_ap3 --privilege CONNECT --database azpgaad_test_applydb --query statements
+exit 0
+--- stdout
+[
+  "GRANT CONNECT ON DATABASE \"azpgaad_test_applydb\" TO \"azpgaad_test_ap3\""
+]
+
+$ azpgaad schema grant --name azpgaad_test_ap3 --privilege USAGE --schema sales --database azpgaad_test_applydb --query statements
+exit 0
+--- stdout
+[
+  "GRANT USAGE ON SCHEMA \"sales\" TO \"azpgaad_test_ap3\""
+]
+
+$ azpgaad default-privileges grant --name azpgaad_test_ap3 --privilege SELECT --for-role azpgaad_test_ap1 --database azpgaad_test_applydb --query statements
+exit 0
+--- stdout
+[
+  "ALTER DEFAULT PRIVILEGES FOR ROLE \"azpgaad_test_ap1\" IN SCHEMA \"public\" GRANT SELECT ON TABLES TO \"azpgaad_test_ap3\"",
+  "ALTER DEFAULT PRIVILEGES FOR ROLE \"azpgaad_test_ap1\" IN SCHEMA \"sales\" GRANT SELECT ON TABLES TO \"azpgaad_test_ap3\""
+]
+
+$ azpgaad apply --spec '{"principals":[{"name":"azpgaad_test_ap1","oid":"aaaaaaaa-0000-0000-0000-000000000001","type":"user","databases":{"azpgaad_test_applydb":{"privileges":["CONNECT","CREATE"],"schemas":{"*":["ALL"]}}}},{"name":"azpgaad_test_ap2","oid":"aaaaaaaa-0000-0000-0000-000000000001","type":"user","databases":{"azpgaad_test_applydb":{"privileges":["connect"],"schemas":{"*":["usage"]},"defaultPrivileges":[{"on":"tables","privileges":["select","insert"],"forRoles":["azpgaad_test_ap1"]}]}}}],"databases":{"azpgaad_test_applydb":{"owner":"azpgaad_test_ap1"}}}' --prune drop --managed-prefix azpgaad_test_ --dry-run --query "[].[op, principal, database, sql]"
+exit 0
+--- stdout
+[
+  [
+    "-",
+    "azpgaad_test_ap2",
+    "azpgaad_test_applydb",
+    "ALTER DEFAULT PRIVILEGES FOR ROLE \"azpgaad_test_ap1\" IN SCHEMA \"sales\" REVOKE USAGE ON SEQUENCES FROM \"azpgaad_test_ap2\""
+  ],
+  [
+    "-",
+    "azpgaad_test_ap3",
+    "azpgaad_test_applydb",
+    "REVOKE ALL ON SCHEMA \"sales\" FROM \"azpgaad_test_ap3\""
+  ],
+  [
+    "-",
+    "azpgaad_test_ap3",
+    "azpgaad_test_applydb",
+    "ALTER DEFAULT PRIVILEGES FOR ROLE \"azpgaad_test_ap1\" IN SCHEMA \"public\" REVOKE ALL ON TABLES FROM \"azpgaad_test_ap3\""
+  ],
+  [
+    "-",
+    "azpgaad_test_ap3",
+    "azpgaad_test_applydb",
+    "ALTER DEFAULT PRIVILEGES FOR ROLE \"azpgaad_test_ap1\" IN SCHEMA \"sales\" REVOKE ALL ON TABLES FROM \"azpgaad_test_ap3\""
+  ],
+  [
+    "-",
+    "azpgaad_test_ap3",
+    "azpgaad_test_applydb",
+    "REVOKE CONNECT ON DATABASE \"azpgaad_test_applydb\" FROM \"azpgaad_test_ap3\""
+  ],
+  [
+    "-",
+    "azpgaad_test_ap3",
+    "azpgaad_test_applydb",
+    "DROP ROLE \"azpgaad_test_ap3\""
+  ]
+]
+--- stderr
+azpgaad: 6 change(s) checked and rolled back (--dry-run)
+
+$ azpgaad apply --spec '{"principals":[{"name":"azpgaad_test_ap1","oid":"aaaaaaaa-0000-0000-0000-000000000001","type":"user","databases":{"azpgaad_test_applydb":{"privileges":["CONNECT","CREATE"],"schemas":{"*":["ALL"]}}}},{"name":"azpgaad_test_ap2","oid":"aaaaaaaa-0000-0000-0000-000000000001","type":"user","databases":{"azpgaad_test_applydb":{"privileges":["connect"],"schemas":{"*":["usage"]},"defaultPrivileges":[{"on":"tables","privileges":["select","insert"],"forRoles":["azpgaad_test_ap1"]}]}}}],"databases":{"azpgaad_test_applydb":{"owner":"azpgaad_test_ap1"}}}' --prune drop --managed-prefix azpgaad_test_ --yes --warnings-as-errors --echo --query "[].[op, principal, database, what]"
+exit 0
+--- stdout
+[
+  [
+    "-",
+    "azpgaad_test_ap2",
+    "azpgaad_test_applydb",
+    "default USAGE on sequences created by azpgaad_test_ap1 in schema sales"
+  ],
+  [
+    "-",
+    "azpgaad_test_ap3",
+    "azpgaad_test_applydb",
+    "all on schema sales"
+  ],
+  [
+    "-",
+    "azpgaad_test_ap3",
+    "azpgaad_test_applydb",
+    "default privileges on tables created by azpgaad_test_ap1 in schema public"
+  ],
+  [
+    "-",
+    "azpgaad_test_ap3",
+    "azpgaad_test_applydb",
+    "default privileges on tables created by azpgaad_test_ap1 in schema sales"
+  ],
+  [
+    "-",
+    "azpgaad_test_ap3",
+    "azpgaad_test_applydb",
+    "CONNECT on database azpgaad_test_applydb"
+  ],
+  [
+    "-",
+    "azpgaad_test_ap3",
+    "azpgaad_test_applydb",
+    "drop principal"
+  ]
+]
+--- stderr
+-- [azpgaad_test_applydb]
+BEGIN;
+ALTER DEFAULT PRIVILEGES FOR ROLE "azpgaad_test_ap1" IN SCHEMA "sales" REVOKE USAGE ON SEQUENCES FROM "azpgaad_test_ap2";
+REVOKE ALL ON SCHEMA "sales" FROM "azpgaad_test_ap3";
+ALTER DEFAULT PRIVILEGES FOR ROLE "azpgaad_test_ap1" IN SCHEMA "public" REVOKE ALL ON TABLES FROM "azpgaad_test_ap3";
+ALTER DEFAULT PRIVILEGES FOR ROLE "azpgaad_test_ap1" IN SCHEMA "sales" REVOKE ALL ON TABLES FROM "azpgaad_test_ap3";
+REVOKE CONNECT ON DATABASE "azpgaad_test_applydb" FROM "azpgaad_test_ap3";
+DROP ROLE "azpgaad_test_ap3";
+COMMIT;
+azpgaad: 6 change(s) applied
+
+$ azpgaad principal list --query "[?starts_with(name, 'azpgaad_test_')].name"
+exit 0
+--- stdout
+[
+  "azpgaad_test_ap1",
+  "azpgaad_test_ap2"
+]
+
 ! sql postgres: drop database if exists azpgaad_test_applydb with (force)
 
 ! sql postgres: drop role if exists azpgaad_test_ap1

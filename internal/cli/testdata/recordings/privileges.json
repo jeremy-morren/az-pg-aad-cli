@@ -1,7 +1,8 @@
 [
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -10,7 +11,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -19,7 +21,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -28,7 +31,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -37,7 +41,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -46,7 +51,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -55,7 +61,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -64,7 +71,8 @@
   },
   {
     "db": "azpgaad_test_db",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "azpgaad_test_db",
@@ -73,7 +81,8 @@
   },
   {
     "db": "azpgaad_test_db",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "azpgaad_test_db",
@@ -82,7 +91,8 @@
   },
   {
     "db": "azpgaad_test_db",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "azpgaad_test_db",
@@ -91,7 +101,8 @@
   },
   {
     "db": "azpgaad_test_db",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "azpgaad_test_db",
@@ -100,7 +111,8 @@
   },
   {
     "db": "azpgaad_test_db",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "azpgaad_test_db",
@@ -109,7 +121,8 @@
   },
   {
     "db": "azpgaad_test_db",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "azpgaad_test_db",
@@ -118,7 +131,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -159,7 +173,37 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select d.datname as name, pg_get_userbyid(d.datdba) as owner\nfrom pg_database d\nwhere not d.datistemplate\norder by d.datname",
+    "result": {
+      "columns": [
+        "name",
+        "owner"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_db",
+          "user1@example.com"
+        ],
+        [
+          "azure_maintenance",
+          "azuresu"
+        ],
+        [
+          "azure_sys",
+          "azuresu"
+        ],
+        [
+          "postgres",
+          "azure_pg_admin"
+        ]
+      ]
+    }
   },
   {
     "db": "postgres",
@@ -176,7 +220,59 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select d.datname as name, pg_get_userbyid(d.datdba) as owner\nfrom pg_database d\nwhere not d.datistemplate\norder by d.datname",
+    "result": {
+      "columns": [
+        "name",
+        "owner"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_db",
+          "user1@example.com"
+        ],
+        [
+          "azure_maintenance",
+          "azuresu"
+        ],
+        [
+          "azure_sys",
+          "azuresu"
+        ],
+        [
+          "postgres",
+          "azure_pg_admin"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select r.rolname as role,\n  pg_has_role(current_user, r.oid, 'USAGE')\n  and case when current_setting('server_version_num')::int >= 160000\n           then pg_has_role(current_user, r.oid, 'SET') else true end as member\nfrom pg_roles r\nwhere r.rolname = any($1::text[])",
+    "args": [
+      [
+        "user1@example.com"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "role",
+        "member"
+      ],
+      "rows": [
+        [
+          "user1@example.com",
+          true
+        ]
+      ]
+    }
   },
   {
     "db": "postgres",
@@ -193,7 +289,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -217,6 +314,38 @@
   },
   {
     "db": "postgres",
+    "op": "query",
+    "sql": "select n.nspname as name, pg_get_userbyid(n.nspowner) as owner\nfrom pg_namespace n\nwhere $1::boolean or (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\norder by n.nspname",
+    "args": [
+      true
+    ],
+    "result": {
+      "columns": [
+        "name",
+        "owner"
+      ],
+      "rows": [
+        [
+          "information_schema",
+          "azuresu"
+        ],
+        [
+          "pg_catalog",
+          "azuresu"
+        ],
+        [
+          "pg_toast",
+          "azuresu"
+        ],
+        [
+          "public",
+          "azure_pg_admin"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "postgres",
     "op": "begin"
   },
   {
@@ -230,7 +359,8 @@
   },
   {
     "db": "azpgaad_test_db",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "azpgaad_test_db",
@@ -258,6 +388,64 @@
   },
   {
     "db": "azpgaad_test_db",
+    "op": "query",
+    "sql": "select n.nspname as name, pg_get_userbyid(n.nspowner) as owner\nfrom pg_namespace n\nwhere $1::boolean or (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\norder by n.nspname",
+    "args": [
+      true
+    ],
+    "result": {
+      "columns": [
+        "name",
+        "owner"
+      ],
+      "rows": [
+        [
+          "app",
+          "user1@example.com"
+        ],
+        [
+          "information_schema",
+          "azuresu"
+        ],
+        [
+          "pg_catalog",
+          "azuresu"
+        ],
+        [
+          "pg_toast",
+          "azuresu"
+        ],
+        [
+          "public",
+          "azure_pg_admin"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_db",
+    "op": "query",
+    "sql": "select r.rolname as role,\n  pg_has_role(current_user, r.oid, 'USAGE')\n  and case when current_setting('server_version_num')::int >= 160000\n           then pg_has_role(current_user, r.oid, 'SET') else true end as member\nfrom pg_roles r\nwhere r.rolname = any($1::text[])",
+    "args": [
+      [
+        "user1@example.com"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "role",
+        "member"
+      ],
+      "rows": [
+        [
+          "user1@example.com",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_db",
     "op": "begin"
   },
   {
@@ -276,7 +464,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -317,7 +506,8 @@
   },
   {
     "db": "azpgaad_test_db",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "azpgaad_test_db",
@@ -367,7 +557,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -397,7 +588,59 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select d.datname as name, pg_get_userbyid(d.datdba) as owner\nfrom pg_database d\nwhere not d.datistemplate\norder by d.datname",
+    "result": {
+      "columns": [
+        "name",
+        "owner"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_db",
+          "user1@example.com"
+        ],
+        [
+          "azure_maintenance",
+          "azuresu"
+        ],
+        [
+          "azure_sys",
+          "azuresu"
+        ],
+        [
+          "postgres",
+          "azure_pg_admin"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select r.rolname as role,\n  pg_has_role(current_user, r.oid, 'USAGE')\n  and case when current_setting('server_version_num')::int >= 160000\n           then pg_has_role(current_user, r.oid, 'SET') else true end as member\nfrom pg_roles r\nwhere r.rolname = any($1::text[])",
+    "args": [
+      [
+        "user1@example.com"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "role",
+        "member"
+      ],
+      "rows": [
+        [
+          "user1@example.com",
+          true
+        ]
+      ]
+    }
   },
   {
     "db": "postgres",
@@ -414,7 +657,8 @@
   },
   {
     "db": "azpgaad_test_db",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "azpgaad_test_db",
@@ -445,7 +689,59 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select d.datname as name, pg_get_userbyid(d.datdba) as owner\nfrom pg_database d\nwhere not d.datistemplate\norder by d.datname",
+    "result": {
+      "columns": [
+        "name",
+        "owner"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_db",
+          "user1@example.com"
+        ],
+        [
+          "azure_maintenance",
+          "azuresu"
+        ],
+        [
+          "azure_sys",
+          "azuresu"
+        ],
+        [
+          "postgres",
+          "azure_pg_admin"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select r.rolname as role,\n  pg_has_role(current_user, r.oid, 'USAGE')\n  and case when current_setting('server_version_num')::int >= 160000\n           then pg_has_role(current_user, r.oid, 'SET') else true end as member\nfrom pg_roles r\nwhere r.rolname = any($1::text[])",
+    "args": [
+      [
+        "user1@example.com"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "role",
+        "member"
+      ],
+      "rows": [
+        [
+          "user1@example.com",
+          true
+        ]
+      ]
+    }
   },
   {
     "db": "postgres",
@@ -462,7 +758,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -524,6 +821,22 @@
           null
         ],
         [
+          "user2@example.com",
+          [
+            "azure_pg_admin"
+          ],
+          [
+            "CONNECT",
+            "CREATE",
+            "TEMPORARY"
+          ],
+          "user2@example.com",
+          "user",
+          "ffffffff-0000-0000-0000-000000000002",
+          "ffffffff-0000-0000-0000-000000000001",
+          true
+        ],
+        [
           "user1@example.com",
           [
             "azpgaad_test_app",
@@ -541,13 +854,27 @@
           "aaaaaaaa-0000-0000-0000-000000000001",
           "ffffffff-0000-0000-0000-000000000001",
           true
+        ],
+        [
+          "pgqs_secure_reader",
+          null,
+          [
+            "CONNECT",
+            "TEMPORARY"
+          ],
+          null,
+          null,
+          null,
+          null,
+          null
         ]
       ]
     }
   },
   {
     "db": "azpgaad_test_db",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "azpgaad_test_db",
@@ -575,7 +902,8 @@
   },
   {
     "db": "azpgaad_test_db",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "azpgaad_test_db",
@@ -597,6 +925,64 @@
         [
           "public",
           "azure_pg_admin"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_db",
+    "op": "query",
+    "sql": "select n.nspname as name, pg_get_userbyid(n.nspowner) as owner\nfrom pg_namespace n\nwhere $1::boolean or (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\norder by n.nspname",
+    "args": [
+      true
+    ],
+    "result": {
+      "columns": [
+        "name",
+        "owner"
+      ],
+      "rows": [
+        [
+          "app",
+          "user1@example.com"
+        ],
+        [
+          "information_schema",
+          "azuresu"
+        ],
+        [
+          "pg_catalog",
+          "azuresu"
+        ],
+        [
+          "pg_toast",
+          "azuresu"
+        ],
+        [
+          "public",
+          "azure_pg_admin"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_db",
+    "op": "query",
+    "sql": "select r.rolname as role,\n  pg_has_role(current_user, r.oid, 'USAGE')\n  and case when current_setting('server_version_num')::int >= 160000\n           then pg_has_role(current_user, r.oid, 'SET') else true end as member\nfrom pg_roles r\nwhere r.rolname = any($1::text[])",
+    "args": [
+      [
+        "user1@example.com"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "role",
+        "member"
+      ],
+      "rows": [
+        [
+          "user1@example.com",
+          true
         ]
       ]
     }
@@ -621,7 +1007,8 @@
   },
   {
     "db": "azpgaad_test_db",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "azpgaad_test_db",
@@ -641,7 +1028,8 @@
   },
   {
     "db": "azpgaad_test_db",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "azpgaad_test_db",
@@ -669,6 +1057,100 @@
   },
   {
     "db": "azpgaad_test_db",
+    "op": "query",
+    "sql": "with objs as (\n  select 'database' kind, null::text sch, d.datname::text name, null::text args, pg_get_userbyid(d.datdba) owner, 0 ord\n  from pg_database d where d.datname = current_database()\n  union all\n  select 'schema', n.nspname, n.nspname, null, pg_get_userbyid(n.nspowner), 1\n  from pg_namespace n where (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\n  union all\n  select case c.relkind when 'r' then 'table' when 'p' then 'table' when 'v' then 'view'\n                        when 'm' then 'materialized view' when 'S' then 'sequence' when 'f' then 'foreign table' end,\n         n.nspname, c.relname, null, pg_get_userbyid(c.relowner), 2\n  from pg_class c join pg_namespace n on n.oid = c.relnamespace\n  where c.relkind in ('r', 'p', 'v', 'm', 'S', 'f') and (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\n    and not exists (select 1 from pg_depend dep where dep.classid = 'pg_class'::regclass and dep.objid = c.oid\n                    and (dep.deptype = 'e' or (c.relkind = 'S' and dep.deptype in ('a', 'i'))))\n  union all\n  select case p.prokind when 'a' then 'aggregate' when 'p' then 'procedure' else 'function' end,\n         n.nspname, p.proname, pg_get_function_identity_arguments(p.oid), pg_get_userbyid(p.proowner), 3\n  from pg_proc p join pg_namespace n on n.oid = p.pronamespace\n  where (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\n    and not exists (select 1 from pg_depend dep where dep.classid = 'pg_proc'::regclass and dep.objid = p.oid and dep.deptype = 'e')\n)\nselect kind as type, sch as schema, name, args, owner\nfrom objs\norder by ord, sch, name, args",
+    "result": {
+      "columns": [
+        "type",
+        "schema",
+        "name",
+        "args",
+        "owner"
+      ],
+      "rows": [
+        [
+          "database",
+          null,
+          "azpgaad_test_db",
+          null,
+          "user1@example.com"
+        ],
+        [
+          "schema",
+          "app",
+          "app",
+          null,
+          "user1@example.com"
+        ],
+        [
+          "schema",
+          "public",
+          "public",
+          null,
+          "azure_pg_admin"
+        ],
+        [
+          "table",
+          "app",
+          "t1",
+          null,
+          "user1@example.com"
+        ],
+        [
+          "view",
+          "app",
+          "v1",
+          null,
+          "user1@example.com"
+        ],
+        [
+          "function",
+          "app",
+          "f1",
+          "i integer",
+          "user1@example.com"
+        ],
+        [
+          "procedure",
+          "app",
+          "p1",
+          "",
+          "user1@example.com"
+        ],
+        [
+          "aggregate",
+          "app",
+          "sum2",
+          "integer",
+          "user1@example.com"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_db",
+    "op": "query",
+    "sql": "select r.rolname as role,\n  pg_has_role(current_user, r.oid, 'USAGE')\n  and case when current_setting('server_version_num')::int >= 160000\n           then pg_has_role(current_user, r.oid, 'SET') else true end as member\nfrom pg_roles r\nwhere r.rolname = any($1::text[])",
+    "args": [
+      [
+        "user1@example.com"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "role",
+        "member"
+      ],
+      "rows": [
+        [
+          "user1@example.com",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_db",
     "op": "begin"
   },
   {
@@ -687,7 +1169,8 @@
   },
   {
     "db": "azpgaad_test_db",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "azpgaad_test_db",
@@ -741,6 +1224,100 @@
   },
   {
     "db": "azpgaad_test_db",
+    "op": "query",
+    "sql": "with objs as (\n  select 'database' kind, null::text sch, d.datname::text name, null::text args, pg_get_userbyid(d.datdba) owner, 0 ord\n  from pg_database d where d.datname = current_database()\n  union all\n  select 'schema', n.nspname, n.nspname, null, pg_get_userbyid(n.nspowner), 1\n  from pg_namespace n where (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\n  union all\n  select case c.relkind when 'r' then 'table' when 'p' then 'table' when 'v' then 'view'\n                        when 'm' then 'materialized view' when 'S' then 'sequence' when 'f' then 'foreign table' end,\n         n.nspname, c.relname, null, pg_get_userbyid(c.relowner), 2\n  from pg_class c join pg_namespace n on n.oid = c.relnamespace\n  where c.relkind in ('r', 'p', 'v', 'm', 'S', 'f') and (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\n    and not exists (select 1 from pg_depend dep where dep.classid = 'pg_class'::regclass and dep.objid = c.oid\n                    and (dep.deptype = 'e' or (c.relkind = 'S' and dep.deptype in ('a', 'i'))))\n  union all\n  select case p.prokind when 'a' then 'aggregate' when 'p' then 'procedure' else 'function' end,\n         n.nspname, p.proname, pg_get_function_identity_arguments(p.oid), pg_get_userbyid(p.proowner), 3\n  from pg_proc p join pg_namespace n on n.oid = p.pronamespace\n  where (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\n    and not exists (select 1 from pg_depend dep where dep.classid = 'pg_proc'::regclass and dep.objid = p.oid and dep.deptype = 'e')\n)\nselect kind as type, sch as schema, name, args, owner\nfrom objs\norder by ord, sch, name, args",
+    "result": {
+      "columns": [
+        "type",
+        "schema",
+        "name",
+        "args",
+        "owner"
+      ],
+      "rows": [
+        [
+          "database",
+          null,
+          "azpgaad_test_db",
+          null,
+          "user1@example.com"
+        ],
+        [
+          "schema",
+          "app",
+          "app",
+          null,
+          "user1@example.com"
+        ],
+        [
+          "schema",
+          "public",
+          "public",
+          null,
+          "azure_pg_admin"
+        ],
+        [
+          "table",
+          "app",
+          "t1",
+          null,
+          "user1@example.com"
+        ],
+        [
+          "view",
+          "app",
+          "v1",
+          null,
+          "user1@example.com"
+        ],
+        [
+          "function",
+          "app",
+          "f1",
+          "i integer",
+          "user1@example.com"
+        ],
+        [
+          "procedure",
+          "app",
+          "p1",
+          "",
+          "user1@example.com"
+        ],
+        [
+          "aggregate",
+          "app",
+          "sum2",
+          "integer",
+          "user1@example.com"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_db",
+    "op": "query",
+    "sql": "select r.rolname as role,\n  pg_has_role(current_user, r.oid, 'USAGE')\n  and case when current_setting('server_version_num')::int >= 160000\n           then pg_has_role(current_user, r.oid, 'SET') else true end as member\nfrom pg_roles r\nwhere r.rolname = any($1::text[])",
+    "args": [
+      [
+        "user1@example.com"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "role",
+        "member"
+      ],
+      "rows": [
+        [
+          "user1@example.com",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_db",
     "op": "begin"
   },
   {
@@ -754,7 +1331,8 @@
   },
   {
     "db": "azpgaad_test_db",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "azpgaad_test_db",
@@ -803,7 +1381,8 @@
   },
   {
     "db": "azpgaad_test_db",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "azpgaad_test_db",
@@ -831,6 +1410,28 @@
   },
   {
     "db": "azpgaad_test_db",
+    "op": "query",
+    "sql": "select r.rolname as role,\n  pg_has_role(current_user, r.oid, 'USAGE')\n  and case when current_setting('server_version_num')::int >= 160000\n           then pg_has_role(current_user, r.oid, 'SET') else true end as member\nfrom pg_roles r\nwhere r.rolname = any($1::text[])",
+    "args": [
+      [
+        "azpgaad_test_owner"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "role",
+        "member"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_owner",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_db",
     "op": "begin"
   },
   {
@@ -849,7 +1450,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -866,7 +1468,8 @@
   },
   {
     "db": "azpgaad_test_db",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "azpgaad_test_db",
@@ -903,7 +1506,8 @@
   },
   {
     "db": "azpgaad_test_db",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "azpgaad_test_db",
@@ -946,7 +1550,8 @@
   },
   {
     "db": "azpgaad_test_db",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "azpgaad_test_db",
@@ -985,7 +1590,8 @@
   },
   {
     "db": "azpgaad_test_db",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "azpgaad_test_db",
@@ -1061,7 +1667,8 @@
   },
   {
     "db": "azpgaad_test_db",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "azpgaad_test_db",
@@ -1138,7 +1745,7 @@
   {
     "db": "azpgaad_test_db",
     "op": "query",
-    "sql": "select r.rolname as role, pg_has_role(current_user, r.oid, 'MEMBER') as member\nfrom pg_roles r\nwhere r.rolname = any($1::text[])",
+    "sql": "select r.rolname as role,\n  pg_has_role(current_user, r.oid, 'USAGE')\n  and case when current_setting('server_version_num')::int >= 160000\n           then pg_has_role(current_user, r.oid, 'SET') else true end as member\nfrom pg_roles r\nwhere r.rolname = any($1::text[])",
     "args": [
       [
         "azpgaad_test_owner",
@@ -1164,7 +1771,8 @@
   },
   {
     "db": "azpgaad_test_db",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "azpgaad_test_db",
@@ -1241,7 +1849,7 @@
   {
     "db": "azpgaad_test_db",
     "op": "query",
-    "sql": "select r.rolname as role, pg_has_role(current_user, r.oid, 'MEMBER') as member\nfrom pg_roles r\nwhere r.rolname = any($1::text[])",
+    "sql": "select r.rolname as role,\n  pg_has_role(current_user, r.oid, 'USAGE')\n  and case when current_setting('server_version_num')::int >= 160000\n           then pg_has_role(current_user, r.oid, 'SET') else true end as member\nfrom pg_roles r\nwhere r.rolname = any($1::text[])",
     "args": [
       [
         "azpgaad_test_owner",
@@ -1310,7 +1918,8 @@
   },
   {
     "db": "azpgaad_test_db",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "azpgaad_test_db",
@@ -1386,7 +1995,8 @@
   },
   {
     "db": "azpgaad_test_db",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "azpgaad_test_db",
@@ -1462,7 +2072,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -1484,7 +2095,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -1501,7 +2113,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -1518,7 +2131,8 @@
   },
   {
     "db": "azpgaad_test_db",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "azpgaad_test_db",
@@ -1570,6 +2184,62 @@
     }
   },
   {
+    "db": "postgres",
+    "op": "connect",
+    "version": 180007
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select d.datname as name, pg_get_userbyid(d.datdba) as owner\nfrom pg_database d\nwhere not d.datistemplate\norder by d.datname",
+    "result": {
+      "columns": [
+        "name",
+        "owner"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_db",
+          "azpgaad_test_owner"
+        ],
+        [
+          "azure_maintenance",
+          "azuresu"
+        ],
+        [
+          "azure_sys",
+          "azuresu"
+        ],
+        [
+          "postgres",
+          "azure_pg_admin"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_db",
+    "op": "query",
+    "sql": "select r.rolname as role,\n  pg_has_role(current_user, r.oid, 'USAGE')\n  and case when current_setting('server_version_num')::int >= 160000\n           then pg_has_role(current_user, r.oid, 'SET') else true end as member\nfrom pg_roles r\nwhere r.rolname = any($1::text[])",
+    "args": [
+      [
+        "azpgaad_test_owner"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "role",
+        "member"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_owner",
+          true
+        ]
+      ]
+    }
+  },
+  {
     "db": "azpgaad_test_db",
     "op": "query",
     "sql": "select has_database_privilege('public', $1::text, 'CONNECT')",
@@ -1589,7 +2259,8 @@
   },
   {
     "db": "azpgaad_test_db",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "azpgaad_test_db",
@@ -1611,6 +2282,62 @@
         [
           "public",
           "azure_pg_admin"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "connect",
+    "version": 180007
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select d.datname as name, pg_get_userbyid(d.datdba) as owner\nfrom pg_database d\nwhere not d.datistemplate\norder by d.datname",
+    "result": {
+      "columns": [
+        "name",
+        "owner"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_db",
+          "azpgaad_test_owner"
+        ],
+        [
+          "azure_maintenance",
+          "azuresu"
+        ],
+        [
+          "azure_sys",
+          "azuresu"
+        ],
+        [
+          "postgres",
+          "azure_pg_admin"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_db",
+    "op": "query",
+    "sql": "select r.rolname as role,\n  pg_has_role(current_user, r.oid, 'USAGE')\n  and case when current_setting('server_version_num')::int >= 160000\n           then pg_has_role(current_user, r.oid, 'SET') else true end as member\nfrom pg_roles r\nwhere r.rolname = any($1::text[])",
+    "args": [
+      [
+        "azpgaad_test_owner"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "role",
+        "member"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_owner",
+          true
         ]
       ]
     }
@@ -1652,7 +2379,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -1681,7 +2409,8 @@
   },
   {
     "db": "azpgaad_test_db",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "azpgaad_test_db",
@@ -1729,6 +2458,57 @@
             "pg_read_all_data",
             "pg_write_all_data"
           ]
+        ]
+      ]
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select d.datname as name, pg_get_userbyid(d.datdba) as owner\nfrom pg_database d\nwhere not d.datistemplate\norder by d.datname",
+    "result": {
+      "columns": [
+        "name",
+        "owner"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_db",
+          "azpgaad_test_owner"
+        ],
+        [
+          "azure_maintenance",
+          "azuresu"
+        ],
+        [
+          "azure_sys",
+          "azuresu"
+        ],
+        [
+          "postgres",
+          "azure_pg_admin"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_db",
+    "op": "query",
+    "sql": "select r.rolname as role,\n  pg_has_role(current_user, r.oid, 'USAGE')\n  and case when current_setting('server_version_num')::int >= 160000\n           then pg_has_role(current_user, r.oid, 'SET') else true end as member\nfrom pg_roles r\nwhere r.rolname = any($1::text[])",
+    "args": [
+      [
+        "azpgaad_test_owner"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "role",
+        "member"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_owner",
+          true
         ]
       ]
     }
@@ -1781,7 +2561,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -1834,6 +2615,18 @@
           null
         ],
         [
+          "user2@example.com",
+          [
+            "azure_pg_admin"
+          ],
+          null,
+          "user2@example.com",
+          "user",
+          "ffffffff-0000-0000-0000-000000000002",
+          "ffffffff-0000-0000-0000-000000000001",
+          true
+        ],
+        [
           "user1@example.com",
           [
             "azpgaad_test_app",
@@ -1847,13 +2640,24 @@
           "aaaaaaaa-0000-0000-0000-000000000001",
           "ffffffff-0000-0000-0000-000000000001",
           true
+        ],
+        [
+          "pgqs_secure_reader",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
         ]
       ]
     }
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -1870,6 +2674,35 @@
       "rows": [
         [
           "public",
+          "azure_pg_admin"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "postgres",
+    "op": "query",
+    "sql": "select d.datname as name, pg_get_userbyid(d.datdba) as owner\nfrom pg_database d\nwhere not d.datistemplate\norder by d.datname",
+    "result": {
+      "columns": [
+        "name",
+        "owner"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_db",
+          "azpgaad_test_owner"
+        ],
+        [
+          "azure_maintenance",
+          "azuresu"
+        ],
+        [
+          "azure_sys",
+          "azuresu"
+        ],
+        [
+          "postgres",
           "azure_pg_admin"
         ]
       ]
@@ -1913,7 +2746,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -1938,7 +2772,8 @@
   },
   {
     "db": "azpgaad_test_db",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "azpgaad_test_db",
@@ -1960,6 +2795,100 @@
         [
           "public",
           "azure_pg_admin"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_db",
+    "op": "query",
+    "sql": "with objs as (\n  select 'database' kind, null::text sch, d.datname::text name, null::text args, pg_get_userbyid(d.datdba) owner, 0 ord\n  from pg_database d where d.datname = current_database()\n  union all\n  select 'schema', n.nspname, n.nspname, null, pg_get_userbyid(n.nspowner), 1\n  from pg_namespace n where (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\n  union all\n  select case c.relkind when 'r' then 'table' when 'p' then 'table' when 'v' then 'view'\n                        when 'm' then 'materialized view' when 'S' then 'sequence' when 'f' then 'foreign table' end,\n         n.nspname, c.relname, null, pg_get_userbyid(c.relowner), 2\n  from pg_class c join pg_namespace n on n.oid = c.relnamespace\n  where c.relkind in ('r', 'p', 'v', 'm', 'S', 'f') and (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\n    and not exists (select 1 from pg_depend dep where dep.classid = 'pg_class'::regclass and dep.objid = c.oid\n                    and (dep.deptype = 'e' or (c.relkind = 'S' and dep.deptype in ('a', 'i'))))\n  union all\n  select case p.prokind when 'a' then 'aggregate' when 'p' then 'procedure' else 'function' end,\n         n.nspname, p.proname, pg_get_function_identity_arguments(p.oid), pg_get_userbyid(p.proowner), 3\n  from pg_proc p join pg_namespace n on n.oid = p.pronamespace\n  where (not starts_with(n.nspname, 'pg_') and n.nspname not in ('information_schema', 'cron'))\n    and not exists (select 1 from pg_depend dep where dep.classid = 'pg_proc'::regclass and dep.objid = p.oid and dep.deptype = 'e')\n)\nselect kind as type, sch as schema, name, args, owner\nfrom objs\norder by ord, sch, name, args",
+    "result": {
+      "columns": [
+        "type",
+        "schema",
+        "name",
+        "args",
+        "owner"
+      ],
+      "rows": [
+        [
+          "database",
+          null,
+          "azpgaad_test_db",
+          null,
+          "azpgaad_test_owner"
+        ],
+        [
+          "schema",
+          "app",
+          "app",
+          null,
+          "azpgaad_test_owner"
+        ],
+        [
+          "schema",
+          "public",
+          "public",
+          null,
+          "azure_pg_admin"
+        ],
+        [
+          "table",
+          "app",
+          "t1",
+          null,
+          "azpgaad_test_owner"
+        ],
+        [
+          "view",
+          "app",
+          "v1",
+          null,
+          "azpgaad_test_owner"
+        ],
+        [
+          "function",
+          "app",
+          "f1",
+          "i integer",
+          "azpgaad_test_owner"
+        ],
+        [
+          "procedure",
+          "app",
+          "p1",
+          "",
+          "azpgaad_test_owner"
+        ],
+        [
+          "aggregate",
+          "app",
+          "sum2",
+          "integer",
+          "azpgaad_test_owner"
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_db",
+    "op": "query",
+    "sql": "select r.rolname as role,\n  pg_has_role(current_user, r.oid, 'USAGE')\n  and case when current_setting('server_version_num')::int >= 160000\n           then pg_has_role(current_user, r.oid, 'SET') else true end as member\nfrom pg_roles r\nwhere r.rolname = any($1::text[])",
+    "args": [
+      [
+        "azpgaad_test_owner"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "role",
+        "member"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_owner",
+          true
         ]
       ]
     }
@@ -1984,7 +2913,8 @@
   },
   {
     "db": "azpgaad_test_db",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "azpgaad_test_db",
@@ -2012,6 +2942,28 @@
   },
   {
     "db": "azpgaad_test_db",
+    "op": "query",
+    "sql": "select r.rolname as role,\n  pg_has_role(current_user, r.oid, 'USAGE')\n  and case when current_setting('server_version_num')::int >= 160000\n           then pg_has_role(current_user, r.oid, 'SET') else true end as member\nfrom pg_roles r\nwhere r.rolname = any($1::text[])",
+    "args": [
+      [
+        "azpgaad_test_owner"
+      ]
+    ],
+    "result": {
+      "columns": [
+        "role",
+        "member"
+      ],
+      "rows": [
+        [
+          "azpgaad_test_owner",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "db": "azpgaad_test_db",
     "op": "begin"
   },
   {
@@ -2030,7 +2982,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -2071,7 +3024,8 @@
   },
   {
     "db": "azpgaad_test_db",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "azpgaad_test_db",
@@ -2094,7 +3048,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -2103,7 +3058,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -2112,7 +3068,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -2129,7 +3086,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -2138,7 +3096,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",
@@ -2147,7 +3106,8 @@
   },
   {
     "db": "postgres",
-    "op": "connect"
+    "op": "connect",
+    "version": 180007
   },
   {
     "db": "postgres",

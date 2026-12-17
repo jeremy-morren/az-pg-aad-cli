@@ -610,7 +610,7 @@ func (spec *applySpec) specDatabases() []string {
 type applyState struct {
 	currentUser string
 	entra       map[string]entraPrincipal // Entra principals by name
-	entraNames  []string                  // sorted
+	entraNames  []string                  // in the server's order (by name)
 	roles       map[string]*string        // listed names that exist -> object ID (nil: not Entra)
 	memberOf    map[string][]string       // role -> roles it's a member of (not azure*)
 	dbPrivs     map[string]map[string][]string
@@ -643,7 +643,8 @@ func readApplyState(ctx context.Context, ex pg.Executor, spec *applySpec) (*appl
 		st.entra[p.Name] = p
 		st.entraNames = append(st.entraNames, p.Name)
 	}
-	sort.Strings(st.entraNames)
+	// entraNames keep the server's order (by name): sorting them again here would differ
+	// between real names and the placeholders recordings replace them with.
 
 	names := make([]string, 0, len(spec.Principals))
 	for _, p := range spec.Principals {

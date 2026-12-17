@@ -44,6 +44,29 @@ role list --database azpgaad_test_applydb --query "[?starts_with(roleName, 'azpg
 apply --spec '{"principals":[{"name":"azpgaad_test_ap1","oid":"${AZPGAAD_TEST_USER_OID}","type":"user","roles":["pg_write_all_data"],"databases":{"azpgaad_test_applydb":["CONNECT"]}},{"name":"azpgaad_test_ap3","oid":"${AZPGAAD_TEST_USER_OID}","type":"user"}]}' --prune drop --managed-prefix azpgaad_test_ --yes
 apply --spec '{"principals":[]}' --prune drop --managed-prefix azpgaad_test_ --yes
 principal list --query "[?starts_with(name, 'azpgaad_test_')].name"
+
+# Schema and default privileges and an owner, in the database itself (its own transaction
+# after the one in postgres). ap1 becomes the owner and runs migrations; ap2 gets USAGE
+# and default privileges on what ap1 creates. --dry-run can't check the database part:
+# the principals don't exist yet. Then again: nothing left to do.
+!sql azpgaad_test_applydb: create schema sales
+apply --spec '{"principals":[{"name":"azpgaad_test_ap1","oid":"${AZPGAAD_TEST_USER_OID}","type":"user","databases":{"azpgaad_test_applydb":{"privileges":["CONNECT","CREATE"],"schemas":{"*":["ALL"]}}}},{"name":"azpgaad_test_ap2","oid":"${AZPGAAD_TEST_USER_OID}","type":"user","databases":{"azpgaad_test_applydb":{"privileges":["connect"],"schemas":{"*":["usage"]},"defaultPrivileges":[{"on":"tables","privileges":["select","insert"],"forRoles":["azpgaad_test_ap1"]},{"on":"sequences","privileges":["usage"],"forRoles":["azpgaad_test_ap1"],"schemas":["sales"]}]}}}],"databases":{"azpgaad_test_applydb":{"owner":"azpgaad_test_ap1"}}}' --dry-run
+apply --spec '{"principals":[{"name":"azpgaad_test_ap1","oid":"${AZPGAAD_TEST_USER_OID}","type":"user","databases":{"azpgaad_test_applydb":{"privileges":["CONNECT","CREATE"],"schemas":{"*":["ALL"]}}}},{"name":"azpgaad_test_ap2","oid":"${AZPGAAD_TEST_USER_OID}","type":"user","databases":{"azpgaad_test_applydb":{"privileges":["connect"],"schemas":{"*":["usage"]},"defaultPrivileges":[{"on":"tables","privileges":["select","insert"],"forRoles":["azpgaad_test_ap1"]},{"on":"sequences","privileges":["usage"],"forRoles":["azpgaad_test_ap1"],"schemas":["sales"]}]}}}],"databases":{"azpgaad_test_applydb":{"owner":"azpgaad_test_ap1"}}}' --echo
+apply --spec '{"principals":[{"name":"azpgaad_test_ap1","oid":"${AZPGAAD_TEST_USER_OID}","type":"user","databases":{"azpgaad_test_applydb":{"privileges":["CONNECT","CREATE"],"schemas":{"*":["ALL"]}}}},{"name":"azpgaad_test_ap2","oid":"${AZPGAAD_TEST_USER_OID}","type":"user","databases":{"azpgaad_test_applydb":{"privileges":["connect"],"schemas":{"*":["usage"]},"defaultPrivileges":[{"on":"tables","privileges":["select","insert"],"forRoles":["azpgaad_test_ap1"]},{"on":"sequences","privileges":["usage"],"forRoles":["azpgaad_test_ap1"],"schemas":["sales"]}]}}}],"databases":{"azpgaad_test_applydb":{"owner":"azpgaad_test_ap1"}}}'
+owner list --database azpgaad_test_applydb
+report --database azpgaad_test_applydb --query "{schema: privileges.schema[?starts_with(role, 'azpgaad_test_')], default: privileges.default[?starts_with(grantee, 'azpgaad_test_')]}"
+
+# ap3, an Entra principal the spec doesn't list, gets schema and default privileges in the
+# database (the admin no longer owns it: these join ap1 temporarily). --prune drop revokes
+# them there and drops ap3 in one transaction, which --dry-run checks first; the spec
+# also no longer lists ap2's sequence defaults.
+role create --name azpgaad_test_ap3 --oid ${AZPGAAD_TEST_USER_OID} --type user --query "principals[0].action"
+db grant --name azpgaad_test_ap3 --privilege CONNECT --database azpgaad_test_applydb --query statements
+schema grant --name azpgaad_test_ap3 --privilege USAGE --schema sales --database azpgaad_test_applydb --query statements
+default-privileges grant --name azpgaad_test_ap3 --privilege SELECT --for-role azpgaad_test_ap1 --database azpgaad_test_applydb --query statements
+apply --spec '{"principals":[{"name":"azpgaad_test_ap1","oid":"${AZPGAAD_TEST_USER_OID}","type":"user","databases":{"azpgaad_test_applydb":{"privileges":["CONNECT","CREATE"],"schemas":{"*":["ALL"]}}}},{"name":"azpgaad_test_ap2","oid":"${AZPGAAD_TEST_USER_OID}","type":"user","databases":{"azpgaad_test_applydb":{"privileges":["connect"],"schemas":{"*":["usage"]},"defaultPrivileges":[{"on":"tables","privileges":["select","insert"],"forRoles":["azpgaad_test_ap1"]}]}}}],"databases":{"azpgaad_test_applydb":{"owner":"azpgaad_test_ap1"}}}' --prune drop --managed-prefix azpgaad_test_ --dry-run --query "[].[op, principal, database, sql]"
+apply --spec '{"principals":[{"name":"azpgaad_test_ap1","oid":"${AZPGAAD_TEST_USER_OID}","type":"user","databases":{"azpgaad_test_applydb":{"privileges":["CONNECT","CREATE"],"schemas":{"*":["ALL"]}}}},{"name":"azpgaad_test_ap2","oid":"${AZPGAAD_TEST_USER_OID}","type":"user","databases":{"azpgaad_test_applydb":{"privileges":["connect"],"schemas":{"*":["usage"]},"defaultPrivileges":[{"on":"tables","privileges":["select","insert"],"forRoles":["azpgaad_test_ap1"]}]}}}],"databases":{"azpgaad_test_applydb":{"owner":"azpgaad_test_ap1"}}}' --prune drop --managed-prefix azpgaad_test_ --yes --warnings-as-errors --echo --query "[].[op, principal, database, what]"
+principal list --query "[?starts_with(name, 'azpgaad_test_')].name"
 !sql postgres: drop database if exists azpgaad_test_applydb with (force)
 !sql postgres: drop role if exists azpgaad_test_ap1
 !sql postgres: drop role if exists azpgaad_test_ap2
