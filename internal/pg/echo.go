@@ -35,6 +35,8 @@ type echoSession struct {
 	s  Session
 }
 
+func (s echoSession) ServerVersion() int { return s.s.ServerVersion() }
+
 func (s echoSession) Query(ctx context.Context, sql string, args ...any) (*Rows, error) {
 	return s.s.Query(ctx, sql, args...)
 }

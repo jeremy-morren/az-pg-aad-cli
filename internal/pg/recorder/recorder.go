@@ -23,6 +23,10 @@ type Entry struct {
 	Error  *pg.Error       `json:"error,omitempty"`
 	// Failure holds non-server errors (e.g. connection failures), as text.
 	Failure string `json:"failure,omitempty"`
+	// Version is the server version (server_version_num) of a connect.
+	Version int `json:"version,omitempty"`
+	// Warnings the server sent while an exec ran.
+	Warnings []*pg.Error `json:"warnings,omitempty"`
 }
 
 func errOf(e Entry) error {
@@ -78,6 +82,9 @@ func (r *Recorder) In(ctx context.Context, database string) (pg.Session, error) 
 	s, err := r.inner.In(ctx, database)
 	e := Entry{DB: database, Op: "connect"}
 	setErr(&e, err)
+	if s != nil {
+		e.Version = s.ServerVersion()
+	}
 	r.Entries = append(r.Entries, e)
 	if err != nil {
 		return nil, err
@@ -94,6 +101,8 @@ type recSession struct {
 	db string
 	s  pg.Session
 }
+
+func (s *recSession) ServerVersion() int { return s.s.ServerVersion() }
 
 func (s *recSession) Query(ctx context.Context, sql string, args ...any) (*pg.Rows, error) {
 	return recQuery(s.r, s.db, s.s, ctx, sql, args)
@@ -147,11 +156,22 @@ func recQuery(r *Recorder, db string, ex pg.Executor, ctx context.Context, sql s
 }
 
 func recExec(r *Recorder, db string, ex pg.Executor, ctx context.Context, sql string, args []any) error {
-	err := ex.Exec(ctx, sql, args...)
-	e := Entry{DB: db, Op: "exec", SQL: sql, Args: argsJSON(args)}
+	// Record the server's warnings as they are, then report them to the caller's handler.
+	var ws []*pg.Error
+	version := 0
+	inner := pg.WithWarnings(ctx, func(v int, w *pg.Error) error {
+		version = v
+		ws = append(ws, w)
+		return nil
+	})
+	err := ex.Exec(inner, sql, args...)
+	e := Entry{DB: db, Op: "exec", SQL: sql, Args: argsJSON(args), Warnings: ws}
 	setErr(&e, err)
 	r.Entries = append(r.Entries, e)
-	return err
+	if err != nil {
+		return err
+	}
+	return pg.ReportWarnings(ctx, version, ws)
 }
 
 // compact removes insignificant whitespace but keeps key order, so replayed results are
@@ -210,7 +230,7 @@ func (p *Replay) In(_ context.Context, database string) (pg.Session, error) {
 	if err := errOf(e); err != nil {
 		return nil, err
 	}
-	s := &repSession{p: p, db: database}
+	s := &repSession{p: p, db: database, version: e.Version}
 	p.sessions[database] = s
 	return s, nil
 }
@@ -219,9 +239,12 @@ func (p *Replay) In(_ context.Context, database string) (pg.Session, error) {
 func (p *Replay) Close() { p.sessions = map[string]pg.Session{} }
 
 type repSession struct {
-	p  *Replay
-	db string
+	p       *Replay
+	db      string
+	version int
 }
+
+func (s *repSession) ServerVersion() int { return s.version }
 
 func (s *repSession) Query(_ context.Context, sql string, args ...any) (*pg.Rows, error) {
 	e, err := s.p.next(Entry{DB: s.db, Op: "query", SQL: sql, Args: argsJSON(args)})
@@ -238,12 +261,15 @@ func (s *repSession) Query(_ context.Context, sql string, args ...any) (*pg.Rows
 	return &rows, nil
 }
 
-func (s *repSession) Exec(_ context.Context, sql string, args ...any) error {
+func (s *repSession) Exec(ctx context.Context, sql string, args ...any) error {
 	e, err := s.p.next(Entry{DB: s.db, Op: "exec", SQL: sql, Args: argsJSON(args)})
 	if err != nil {
 		return err
 	}
-	return errOf(e)
+	if err := errOf(e); err != nil {
+		return err
+	}
+	return pg.ReportWarnings(ctx, s.version, e.Warnings)
 }
 
 func (s *repSession) Tx(ctx context.Context, fn func(pg.Executor) error) error {

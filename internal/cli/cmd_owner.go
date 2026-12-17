@@ -35,7 +35,19 @@ func (a *App) ownerCommand() *cobra.Command {
 	list := &cobra.Command{
 		Use:   "list",
 		Short: "Owners of the database, its schemas, tables, views, sequences and routines",
-		Args:  cobra.NoArgs,
+		Long: `Lists who owns the database, its non-system schemas, and their tables, views,
+materialized views, foreign tables, sequences, functions, procedures and aggregates.
+Sequences owned by a table column and extension members aren't listed (they follow their
+parent).
+
+Fields:
+  type    database, schema, table, view, materialized view, foreign table, sequence,
+          function, procedure or aggregate
+  schema  the schema (null for the database)
+  name    the object's name
+  args    a routine's argument types (null for other objects)
+  owner   the owning role`,
+		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			out, err := a.owners(cmd.Context(), database)
 			if err != nil {
@@ -83,6 +95,24 @@ func alterStatement(o ownedObject, to string) string {
 	}
 }
 
+// reassignPlan returns the objects to give to `to` (everything not owned by it or by an
+// azure* role) and, sorted, the roles whose membership that needs: their owners and `to`.
+func reassignPlan(objs []ownedObject, to string) (todo []ownedObject, roles []string) {
+	owners := map[string]bool{to: true}
+	for _, o := range objs {
+		if o.Owner == to || strings.HasPrefix(o.Owner, "azure") {
+			continue
+		}
+		todo = append(todo, o)
+		owners[o.Owner] = true
+	}
+	for r := range owners {
+		roles = append(roles, r)
+	}
+	sort.Strings(roles)
+	return todo, roles
+}
+
 func (a *App) ownerReassignCommand() *cobra.Command {
 	var database, to string
 	var dryRun bool
@@ -93,9 +123,12 @@ func (a *App) ownerReassignCommand() *cobra.Command {
 tables, views, materialized views, sequences, functions, procedures and aggregates to
 --to. Objects already owned by --to or by azure* roles are left alone.
 
-Azure administrators aren't superusers: changing an owner requires membership of both the
-old and the new owner. Missing memberships are granted to the current user at the start
-of the transaction and revoked at the end.`,
+Changing an owner requires membership of both the old and the new owner.
+` + docTempMembership + `
+
+Result: dryRun, database, to, reassigned (object counts per schema and type; the
+database itself under "(database)") and statements (the SQL, temporary memberships
+included).`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx := cmd.Context()
@@ -103,15 +136,9 @@ of the transaction and revoked at the end.`,
 			if err != nil {
 				return err
 			}
-			var todo []ownedObject
+			todo, roleList := reassignPlan(objs, to)
 			counts := map[string]map[string]int{}
-			owners := map[string]bool{to: true}
-			for _, o := range objs {
-				if o.Owner == to || strings.HasPrefix(o.Owner, "azure") {
-					continue
-				}
-				todo = append(todo, o)
-				owners[o.Owner] = true
+			for _, o := range todo {
 				key := "(database)"
 				if o.Schema != nil {
 					key = *o.Schema
@@ -123,45 +150,21 @@ of the transaction and revoked at the end.`,
 			}
 			var stmts []string
 			if len(todo) > 0 {
-				roleList := make([]string, 0, len(owners))
-				for r := range owners {
-					roleList = append(roleList, r)
-				}
-				sort.Strings(roleList)
 				s, err := a.session(ctx, database)
 				if err != nil {
 					return err
 				}
-				var memberRows []struct {
-					Role   string `json:"role"`
-					Member bool   `json:"member"`
-				}
-				if err := queryInto(ctx, s, &memberRows, sqlMembership, roleList); err != nil {
+				temp, err := tempMemberships(ctx, s, roleList, nil)
+				if err != nil {
 					return err
-				}
-				member := map[string]bool{}
-				for _, m := range memberRows {
-					member[m.Role] = m.Member
-				}
-				var temp []string
-				for _, r := range roleList {
-					isMember, exists := member[r]
-					if !exists {
-						return fmt.Errorf("role %q does not exist", r)
-					}
-					if !isMember && !strings.HasPrefix(r, "azure") {
-						temp = append(temp, r)
-					}
-				}
-				for _, r := range temp {
-					stmts = append(stmts, fmt.Sprintf("GRANT %s TO CURRENT_USER", pg.Ident(r)))
 				}
 				for _, o := range todo {
 					stmts = append(stmts, alterStatement(o, to))
 				}
-				for _, r := range temp {
-					stmts = append(stmts, fmt.Sprintf("REVOKE %s FROM CURRENT_USER", pg.Ident(r)))
-				}
+				stmts = withTempMemberships(temp, stmts)
+			}
+			if dryRun {
+				a.echoNotRun(database, stmts)
 			}
 			if !dryRun && len(stmts) > 0 {
 				if err := a.runStatements(ctx, database, stmts); err != nil {

@@ -70,7 +70,7 @@ func TestEnvLoginWithoutTokenFile(t *testing.T) {
 }
 
 func TestPublicGrantee(t *testing.T) {
-	code, stdout, stderr := run(t, "", "", "db", "revoke", "--name", "PUBLIC", "--privilege", "CONNECT",
+	code, stdout, stderr := runReplay(t, dbOwnerReplay("appdb", "me"), "db", "revoke", "--name", "PUBLIC", "--privilege", "CONNECT",
 		"--database", "appdb", "--dry-run", "--query", "statements[0]")
 	if want := `REVOKE CONNECT ON DATABASE "appdb" FROM PUBLIC` + "\n"; code != ExitOK || stdout != want {
 		t.Fatalf("exit %d out %q err %s", code, stdout, stderr)
@@ -85,6 +85,10 @@ func TestPublicGrantee(t *testing.T) {
 			{DB: "d", Op: "connect"},
 			{DB: "d", Op: "query", SQL: sqlSchemasNamed, Args: json.RawMessage(`[["s"]]`),
 				Result: json.RawMessage(`{"columns":["nspname"],"rows":[["s"]]}`)},
+			{DB: "d", Op: "query", SQL: sqlSchemas, Args: json.RawMessage(`[true]`),
+				Result: json.RawMessage(`{"columns":["name","owner"],"rows":[["public","me"],["s","me"]]}`)},
+			{DB: "d", Op: "query", SQL: sqlMembership, Args: json.RawMessage(`[["me"]]`),
+				Result: json.RawMessage(`{"columns":["role","member"],"rows":[["me",true]]}`)},
 		})
 	}
 	args := []string{"schema", "grant", "--names", `["public","app"]`, "--privilege", "USAGE", "--database", "d", "--schema", "s",
@@ -126,7 +130,7 @@ func TestParseApplySpec(t *testing.T) {
 	}
 	p := spec.Principals[0]
 	if p.OID != "0e3a1b2c-4d5e-6f70-8192-a3b4c5d6e7f8" || len(p.Roles) != 1 ||
-		strings.Join(p.Databases["d"], ",") != "TEMPORARY,CONNECT" || strings.Join(p.Databases["e"], ",") != "CONNECT,CREATE,TEMPORARY" {
+		strings.Join(p.Databases["d"].Privileges, ",") != "TEMPORARY,CONNECT" || strings.Join(p.Databases["e"].Privileges, ",") != "CONNECT,CREATE,TEMPORARY" {
 		t.Fatalf("%+v", p)
 	}
 	const oid = "0e3a1b2c-4d5e-6f70-8192-a3b4c5d6e7f8"
@@ -175,7 +179,11 @@ func TestPlanApply(t *testing.T) {
 	}
 	plan := func(prune, conflict string) (string, error) {
 		var out, errb bytes.Buffer
-		changes, err := testApp(&out, &errb, "").planApply(spec, state(), prune, conflict, []string{"ext_"}, nil)
+		plan, err := testApp(&out, &errb, "").planApply(spec, state(), prune, conflict, []string{"ext_"}, nil)
+		if err != nil {
+			return "", err
+		}
+		changes := plan.changes
 		var lines []string
 		for _, c := range changes {
 			lines = append(lines, c.Op+" "+c.Principal+" | "+c.SQL)

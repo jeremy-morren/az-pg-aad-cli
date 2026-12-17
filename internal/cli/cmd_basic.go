@@ -181,7 +181,9 @@ func (a *App) newProfile(flagPrefix, server string, port int, database, sslmode,
 	}
 	switch sslmode {
 	case "disable", "allow", "prefer":
-		a.warn(fmt.Sprintf("%s %s may send the password/token unencrypted", name("sslmode"), sslmode))
+		if err := a.warn(fmt.Sprintf("%s %s may send the password/token unencrypted", name("sslmode"), sslmode)); err != nil {
+			return nil, err
+		}
 	}
 	root := profile.RootCert{Mode: "system"}
 	if rootcert != "" && rootcert != "system" {
@@ -213,9 +215,18 @@ func (a *App) loginAzure(ctx context.Context, p *profile.Profile, username strin
 		return err
 	}
 	if username == "" {
-		r := auth.Resolver{Cred: cred, HTTP: a.HTTP, GraphBase: a.GraphBase, Now: a.Now, Warn: a.warn}
+		var warnErr error
+		warn := func(msg string) {
+			if err := a.warn(msg); err != nil && warnErr == nil {
+				warnErr = err
+			}
+		}
+		r := auth.Resolver{Cred: cred, HTTP: a.HTTP, GraphBase: a.GraphBase, Now: a.Now, Warn: warn}
 		if username, err = r.Username(ctx, tok.Value); err != nil {
 			return err
+		}
+		if warnErr != nil {
+			return warnErr
 		}
 	}
 	p.User = username
@@ -301,48 +312,55 @@ func (a *App) serverCommand() *cobra.Command {
 		Use:   "info",
 		Short: "Show the server version, current user and pgaadauth version",
 		Args:  cobra.NoArgs,
+		Long: `Shows the server and the connection.
+
+` + docServerInfoFields,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			ctx := cmd.Context()
-			s, err := a.session(ctx, aadDatabase)
+			info, err := a.serverInfo(cmd.Context())
 			if err != nil {
 				return err
 			}
-			var info struct {
-				Version          string  `json:"version"`
-				VersionNum       int     `json:"versionNum"`
-				VersionString    string  `json:"versionString"`
-				CurrentUser      string  `json:"currentUser"`
-				SessionUser      string  `json:"sessionUser"`
-				Database         string  `json:"database"`
-				PgaadauthVersion *string `json:"pgaadauthVersion"`
-			}
-			if err := queryInto(ctx, s, &info, sqlServerInfo); err != nil {
-				return err
-			}
-			return a.print(struct {
-				Version          string  `json:"version"`
-				VersionNum       int     `json:"versionNum"`
-				Major            int     `json:"major"`
-				Minor            int     `json:"minor"`
-				VersionString    string  `json:"versionString"`
-				CurrentUser      string  `json:"currentUser"`
-				SessionUser      string  `json:"sessionUser"`
-				Database         string  `json:"database"`
-				PgaadauthVersion *string `json:"pgaadauthVersion"`
-			}{
-				info.Version,
-				info.VersionNum,
-				info.VersionNum / 10000,
-				info.VersionNum % 10000,
-				info.VersionString,
-				info.CurrentUser,
-				info.SessionUser,
-				info.Database,
-				info.PgaadauthVersion,
-			})
+			return a.print(info)
 		},
 	})
 	return cmd
+}
+
+// serverInfoResult is what 'server info' prints (and 'report' includes).
+type serverInfoResult struct {
+	Version          string  `json:"version"`
+	VersionNum       int     `json:"versionNum"`
+	Major            int     `json:"major"`
+	Minor            int     `json:"minor"`
+	VersionString    string  `json:"versionString"`
+	CurrentUser      string  `json:"currentUser"`
+	SessionUser      string  `json:"sessionUser"`
+	Database         string  `json:"database"`
+	PgaadauthVersion *string `json:"pgaadauthVersion"`
+}
+
+const docServerInfoFields = `Fields:
+  version           server_version, e.g. 16.4
+  versionNum        server_version_num, e.g. 160004
+  major, minor      from versionNum, e.g. 16 and 4
+  versionString     version(): the full build string
+  currentUser       current_user: the logged-in role
+  sessionUser       session_user
+  database          the database connected to (always postgres, where pgaadauth lives)
+  pgaadauthVersion  the pgaadauth extension's version (null if not installed)`
+
+func (a *App) serverInfo(ctx context.Context) (*serverInfoResult, error) {
+	s, err := a.session(ctx, aadDatabase)
+	if err != nil {
+		return nil, err
+	}
+	// Major and Minor aren't columns, so they stay zero when decoding.
+	var info serverInfoResult
+	if err := queryInto(ctx, s, &info, sqlServerInfo); err != nil {
+		return nil, err
+	}
+	info.Major, info.Minor = info.VersionNum/10000, info.VersionNum%10000
+	return &info, nil
 }
 
 type namedOwner struct {
@@ -366,7 +384,11 @@ func (a *App) dbCommand() *cobra.Command {
 	list := &cobra.Command{
 		Use:   "list",
 		Short: "List databases (optionally with their schemas)",
-		Args:  cobra.NoArgs,
+		Long: `Lists the databases (not templates).
+
+Fields: name, owner. With --with-schemas also schemas (as 'schema list': name, owner) and
+error (why a database's schemas couldn't be read, e.g. no CONNECT; null otherwise).`,
+		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx := cmd.Context()
 			s, err := a.session(ctx, aadDatabase)
@@ -414,7 +436,11 @@ func (a *App) schemaCommand() *cobra.Command {
 	list := &cobra.Command{
 		Use:   "list",
 		Short: "List schemas in a database",
-		Args:  cobra.NoArgs,
+		Long: `Lists the schemas in --database. System schemas (pg_*, information_schema, cron) only
+with --all-schemas.
+
+Fields: name, owner.`,
+		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			out, err := a.listSchemas(cmd.Context(), database, all)
 			if err != nil {
@@ -458,33 +484,95 @@ unless --include-builtin.
 		if err != nil {
 			return err
 		}
-		if names == nil {
-			names = []string{}
-		}
-		s, err := a.session(ctx, aadDatabase)
+		out, err := a.principalList(ctx, excludeSelf, names, includeBuiltin)
 		if err != nil {
 			return err
 		}
-		var out []struct {
-			Name     string `json:"name"`
-			Type     string `json:"type"`
-			ObjectID string `json:"objectId"`
-			TenantID string `json:"tenantId"`
-			IsMFA    bool   `json:"isMfa"`
-			IsAdmin  bool   `json:"isAdmin"`
-		}
-		if err := queryInto(ctx, s, &out, sqlPrincipals, excludeSelf, names); err != nil {
-			return err
-		}
-		kept := out[:0]
-		for _, p := range out {
-			if includeBuiltin || !isBuiltinPrincipal(p.Name) {
-				kept = append(kept, p)
-			}
-		}
-		return a.print(kept)
+		return a.print(out)
 	}
 	cmd.AddCommand(list)
+	return cmd
+}
+
+type principalInfo struct {
+	Name     string `json:"name"`
+	Type     string `json:"type"`
+	ObjectID string `json:"objectId"`
+	TenantID string `json:"tenantId"`
+	IsMFA    bool   `json:"isMfa"`
+	IsAdmin  bool   `json:"isAdmin"`
+}
+
+// principalList is 'principal list'.
+func (a *App) principalList(ctx context.Context, excludeSelf bool, exclude []string, includeBuiltin bool) ([]principalInfo, error) {
+	if exclude == nil {
+		exclude = []string{}
+	}
+	s, err := a.session(ctx, aadDatabase)
+	if err != nil {
+		return nil, err
+	}
+	var out []principalInfo
+	if err := queryInto(ctx, s, &out, sqlPrincipals, excludeSelf, exclude); err != nil {
+		return nil, err
+	}
+	kept := make([]principalInfo, 0, len(out))
+	for _, p := range out {
+		if includeBuiltin || !isBuiltinPrincipal(p.Name) {
+			kept = append(kept, p)
+		}
+	}
+	return kept, nil
+}
+
+func (a *App) reportCommand() *cobra.Command {
+	var database string
+	var includeBuiltin, allRoles bool
+	cmd := &cobra.Command{
+		Use:   "report",
+		Short: "Show the server, Entra principals and roles in one result (e.g. as a deployment output)",
+		Long: `Reports the current state in one JSON object, for deployment scripts that want
+"what's there now" as an output:
+  server      as 'server info'
+  principals  as 'principal list' (with --include-builtin, built-in principals too)
+  roles       as 'role list' (with --database, each role's privileges there; with
+              --all-roles, system roles too)
+  privileges  with --database: as 'privileges list --level db|schema|default' there,
+              {database, schema, default}
+
+Read-only. It's the same as running those commands, in one connection.`,
+		Example: `  azpgaad report --database appdb --output json
+  azpgaad report --query "principals[].name"`,
+		Args: cobra.NoArgs,
+	}
+	cmd.Flags().StringVar(&database, "database", "", "also report each role's privileges on this database")
+	cmd.Flags().BoolVar(&includeBuiltin, "include-builtin", false, "include built-in principals (names starting with "+builtinPrefix+")")
+	cmd.Flags().BoolVar(&allRoles, "all-roles", false, "include pg_*, azure* and replication roles")
+	cmd.RunE = func(cmd *cobra.Command, _ []string) error {
+		ctx := cmd.Context()
+		var out struct {
+			Server     *serverInfoResult `json:"server"`
+			Principals []principalInfo   `json:"principals"`
+			Roles      []roleInfo        `json:"roles"`
+			Privileges *privilegesReport `json:"privileges,omitempty"`
+		}
+		var err error
+		if out.Server, err = a.serverInfo(ctx); err != nil {
+			return err
+		}
+		if out.Principals, err = a.principalList(ctx, false, nil, includeBuiltin); err != nil {
+			return err
+		}
+		if out.Roles, err = a.roleList(ctx, allRoles, database); err != nil {
+			return err
+		}
+		if database != "" {
+			if out.Privileges, err = a.privilegesReport(ctx, database); err != nil {
+				return err
+			}
+		}
+		return a.print(out)
+	}
 	return cmd
 }
 

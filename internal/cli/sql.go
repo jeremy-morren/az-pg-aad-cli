@@ -185,8 +185,14 @@ select kind as type, sch as schema, name, args, owner
 from objs
 order by ord, sch, name, args`
 
-// $1: role names. Whether current_user is a member of each.
-const sqlMembership = `select r.rolname as role, pg_has_role(current_user, r.oid, 'MEMBER') as member
+// $1: role names. Whether current_user can act as each: has its privileges (USAGE, i.e.
+// an inheriting membership) and, on PostgreSQL 16+, may SET ROLE to it. A membership with
+// only ADMIN OPTION (what a CREATEROLE user gets on the roles it creates, on 16+) isn't
+// enough. ('SET' is only valid from 16, and pg_has_role isn't evaluated in the other branch.)
+const sqlMembership = `select r.rolname as role,
+  pg_has_role(current_user, r.oid, 'USAGE')
+  and case when current_setting('server_version_num')::int >= 160000
+           then pg_has_role(current_user, r.oid, 'SET') else true end as member
 from pg_roles r
 where r.rolname = any($1::text[])`
 
@@ -268,6 +274,61 @@ const sqlDatabaseGrants = `select r.rolname as role, d.datname as database,
 from pg_database d
 cross join lateral aclexplode(d.datacl) a
 join pg_roles r on r.oid = a.grantee
-where r.rolname = any($1::text[]) and not d.datistemplate
+where r.rolname = any($1::text[]) and not d.datistemplate and a.grantee <> d.datdba
 group by r.rolname, d.datname
 order by 1, 2`
+
+// --- apply: per-database state ---
+
+// The owner of the current database (whose members are members of pg_database_owner, the
+// owner of the public schema since PostgreSQL 15).
+const sqlDatabaseOwner = `select pg_get_userbyid(d.datdba) from pg_database d where d.datname = current_database()`
+
+// $1: role names. Schema privileges granted directly to each, per non-system schema
+// (the owner's own implicit privileges aren't included).
+const sqlSchemaGrants = `select r.rolname as role, n.nspname as schema,
+  array_agg(distinct a.privilege_type order by a.privilege_type) as privileges
+from pg_namespace n
+cross join lateral aclexplode(n.nspacl) a
+join pg_roles r on r.oid = a.grantee
+where ` + nonSystemSchema + ` and a.grantee <> n.nspowner and r.rolname = any($1::text[])
+group by r.rolname, n.nspname
+order by 1, 2`
+
+// $1: role names. Default privileges granted to them, or defined by them (FOR ROLE), in the
+// current database. schema is null for entries that apply in every schema. The owner's own
+// entry is left out (it is the hard-wired default).
+const sqlDefaultACLs = `select pg_get_userbyid(d.defaclrole) as owner, n.nspname as schema,
+  case d.defaclobjtype when 'r' then 'tables' when 'S' then 'sequences' when 'f' then 'functions'
+                       when 'T' then 'types' when 'n' then 'schemas' end as objecttype,
+  case when a.grantee = 0 then 'public' else pg_get_userbyid(a.grantee) end as grantee,
+  array_agg(distinct a.privilege_type order by a.privilege_type) as privileges
+from pg_default_acl d
+left join pg_namespace n on n.oid = d.defaclnamespace
+cross join lateral aclexplode(d.defaclacl) a
+where a.grantee <> d.defaclrole
+  and (pg_get_userbyid(a.grantee) = any($1::text[]) or pg_get_userbyid(d.defaclrole) = any($1::text[]))
+group by 1, 2, 3, 4
+order by 1, 2 nulls first, 3, 4`
+
+// $1: role names. The non-system schemas in which each holds privileges directly on
+// tables (and views, columns …), sequences or routines it doesn't own.
+const sqlObjectGrants = `select r.rolname as role, x.sch as schema, x.kind
+from (
+  select n.nspname as sch, case when c.relkind = 'S' then 'sequences' else 'tables' end as kind, c.relacl as acl, c.relowner as owner
+  from pg_class c join pg_namespace n on n.oid = c.relnamespace
+  where c.relkind in ('r', 'p', 'v', 'm', 'f', 'S') and c.relacl is not null and ` + nonSystemSchema + `
+  union all
+  select n.nspname, 'tables', t.attacl, c.relowner
+  from pg_attribute t join pg_class c on c.oid = t.attrelid join pg_namespace n on n.oid = c.relnamespace
+  where t.attacl is not null and not t.attisdropped and ` + nonSystemSchema + `
+  union all
+  select n.nspname, 'routines', p.proacl, p.proowner
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+  where p.proacl is not null and ` + nonSystemSchema + `
+) x
+cross join lateral aclexplode(x.acl) a
+join pg_roles r on r.oid = a.grantee
+where a.grantee <> x.owner and r.rolname = any($1::text[])
+group by 1, 2, 3
+order by 1, 2, 3`

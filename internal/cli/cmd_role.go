@@ -42,52 +42,67 @@ type aadInfo struct {
 	IsAdmin  bool   `json:"isAdmin"`
 }
 
+const docRoleFields = `Fields:
+  roleName      the role
+  memberOf      the roles it is a member of (null if none)
+  dbPrivileges  with --database: which of CONNECT, CREATE, TEMPORARY it has there,
+                including through membership and PUBLIC (null if none, or without --database)
+  database      the --database the dbPrivileges are for (null without it)
+  aad           null for roles that aren't Microsoft Entra principals, otherwise
+                {name, type, objectId, tenantId, isAdmin} from pgaadauth_list_principals
+                (no isMfa: 'principal list' has it)`
+
+// roleList is 'role list': every role (system roles too with all), with dbPrivileges on
+// database if it isn't empty.
+func (a *App) roleList(ctx context.Context, all bool, database string) ([]roleInfo, error) {
+	s, err := a.session(ctx, aadDatabase)
+	if err != nil {
+		return nil, err
+	}
+	var db *string
+	if database != "" {
+		db = &database
+	}
+	var rows []struct {
+		RoleName     string   `json:"roleName"`
+		MemberOf     []string `json:"memberOf"`
+		DBPrivileges []string `json:"dbPrivileges"`
+		AADName      *string  `json:"aadName"`
+		AADType      string   `json:"aadType"`
+		AADObjectID  string   `json:"aadObjectId"`
+		AADTenantID  string   `json:"aadTenantId"`
+		AADIsAdmin   bool     `json:"aadIsAdmin"`
+	}
+	if err := queryInto(ctx, s, &rows, sqlRoles, all, db); err != nil {
+		return nil, err
+	}
+	out := make([]roleInfo, 0, len(rows))
+	for _, r := range rows {
+		ri := roleInfo{RoleName: r.RoleName, MemberOf: r.MemberOf, DBPrivileges: r.DBPrivileges, Database: db}
+		if r.AADName != nil {
+			ri.AAD = &aadInfo{*r.AADName, r.AADType, r.AADObjectID, r.AADTenantID, r.AADIsAdmin}
+		}
+		out = append(out, ri)
+	}
+	return out, nil
+}
+
 func (a *App) roleListCommand() *cobra.Command {
 	var database string
 	var all bool
 	cmd := &cobra.Command{
 		Use:   "list",
 		Short: "List roles with memberships, Entra details and (with --database) database privileges",
-		Long: `Lists PostgreSQL roles (pg_roles), each with:
-  roleName      the role
-  memberOf      roles it is a member of (null if none)
-  dbPrivileges  with --database: which of CONNECT, CREATE, TEMPORARY it has there,
-                including through membership (null if none)
-  aad           null for roles that aren't Microsoft Entra principals, otherwise
-                {name, type, objectId, tenantId, isAdmin} from pgaadauth_list_principals
+		Long: `Lists PostgreSQL roles (pg_roles). System roles (pg_*, azure*, replication) only with --all.
+
+` + docRoleFields + `
 
 ` + docPrincipalFields + docsSeeAlso,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			ctx := cmd.Context()
-			s, err := a.session(ctx, aadDatabase)
+			out, err := a.roleList(cmd.Context(), all, database)
 			if err != nil {
 				return err
-			}
-			var db *string
-			if database != "" {
-				db = &database
-			}
-			var rows []struct {
-				RoleName     string   `json:"roleName"`
-				MemberOf     []string `json:"memberOf"`
-				DBPrivileges []string `json:"dbPrivileges"`
-				AADName      *string  `json:"aadName"`
-				AADType      string   `json:"aadType"`
-				AADObjectID  string   `json:"aadObjectId"`
-				AADTenantID  string   `json:"aadTenantId"`
-				AADIsAdmin   bool     `json:"aadIsAdmin"`
-			}
-			if err := queryInto(ctx, s, &rows, sqlRoles, all, db); err != nil {
-				return err
-			}
-			out := make([]roleInfo, 0, len(rows))
-			for _, r := range rows {
-				ri := roleInfo{RoleName: r.RoleName, MemberOf: r.MemberOf, DBPrivileges: r.DBPrivileges, Database: db}
-				if r.AADName != nil {
-					ri.AAD = &aadInfo{*r.AADName, r.AADType, r.AADObjectID, r.AADTenantID, r.AADIsAdmin}
-				}
-				out = append(out, ri)
 			}
 			return a.print(out)
 		},
@@ -244,6 +259,10 @@ All principals are created in one transaction: if any fails, none is created.
 server without changing anything.
 
 ` + docOnConflict + `
+
+Result: dryRun, and principals: one {name, oid, action} per input, where action is
+created, exists (--if-not-exists, same object ID: left alone), relabelled or recreated
+(--on-conflict). With --dry-run it's what would have happened.
 ` + docsSeeAlso,
 		Example: `  azpgaad role create --name my-app --oid 00000000-0000-0000-0000-000000000000 --type service
   azpgaad role create --if-not-exists --principals '[{"name":"a","oid":"…","type":"user"}]'
@@ -318,7 +337,9 @@ server without changing anything.
 				out.Principals = append(out.Principals, result{p.Name, p.OID, "exists"})
 			case onConflict == "relabel":
 				if p.MFA {
-					a.warn(fmt.Sprintf("role %q: --mfa is not applied when relabelling an existing role", p.Name))
+					if err := a.warn(fmt.Sprintf("role %q: --mfa is not applied when relabelling an existing role", p.Name)); err != nil {
+						return err
+					}
 				}
 				todo = append(todo, step{p, "relabelled"})
 			case onConflict == "recreate":
@@ -529,7 +550,15 @@ func (a *App) roleGrantCommand(grant bool) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   use,
 		Short: strings.ToUpper(use[:1]) + use[1:] + " role membership (e.g. pg_read_all_data)",
-		Args:  cobra.NoArgs,
+		Long: verb + " --role/--roles " + prep + ` --name/--names, in one statement.
+
+This needs ADMIN OPTION on the roles granted (CREATEROLE alone isn't enough on PostgreSQL
+16+: a CREATEROLE user has ADMIN OPTION only on the roles it created, or that were granted
+to it WITH ADMIN). Azure administrators have it on the predefined roles such as
+pg_read_all_data.
+
+` + docStmtResult,
+		Args: cobra.NoArgs,
 	}
 	members := a.addList(cmd, "name", "names", "member role name", "", true)
 	roles := a.addList(cmd, "role", "roles", "role", "the roles to "+use, true)
@@ -584,7 +613,12 @@ pg_write_all_data (which apply in every database). Memberships in Azure-managed 
 (azure_pg_admin and other azure* roles, replication) are left alone.
 
 Table privileges and default privileges aren't included: see 'table revoke' and
-'default-privileges revoke'.`,
+'default-privileges revoke' (or 'apply --prune', which revokes those too).
+
+Revoking needs the logged-in user to own the database and schemas or act as their owners.
+` + docTempMembership + `
+
+` + docStmtResult,
 		Args: cobra.NoArgs,
 	}
 	names := a.addList(cmd, "name", "names", "role name", "", true)
@@ -635,7 +669,30 @@ Table privileges and default privileges aren't included: see 'table revoke' and
 				stmts = append(stmts, fmt.Sprintf("REVOKE %s FROM %s", pg.Idents(r.Roles), pg.Ident(r.Member)))
 			}
 		}
+		owners := make([]string, 0, len(schemas)+1)
+		for _, s := range schemas {
+			owners = append(owners, s.Owner)
+		}
+		dbOwner, err := a.databaseOwner(ctx, database)
+		if err != nil {
+			return err
+		}
+		if dbOwner != "" {
+			owners = append(owners, dbOwner)
+		}
+		temp, err := a.ownerMemberships(ctx, database, owners)
+		if err != nil {
+			return err
+		}
+		stmts = withTempMemberships(temp, stmts)
 		if err := a.warnPublicConnect(ctx, database); err != nil {
+			return err
+		}
+		schemaNames := make([]string, len(schemas))
+		for i, s := range schemas {
+			schemaNames[i] = s.Name
+		}
+		if err := a.publicSchemaWarning(ctx, database, schemaNames); err != nil {
 			return err
 		}
 		if !dryRun {
@@ -660,7 +717,7 @@ func (a *App) warnPublicConnect(ctx context.Context, database string) error {
 		return err
 	}
 	if public {
-		a.warn(fmt.Sprintf("PUBLIC has CONNECT on database %s, so revoking CONNECT from individual roles does not stop them connecting (to change that: azpgaad db revoke --name PUBLIC --privilege CONNECT --database %s)",
+		return a.warn(fmt.Sprintf("PUBLIC has CONNECT on database %s, so revoking CONNECT from individual roles does not stop them connecting (to change that: azpgaad db revoke --name PUBLIC --privilege CONNECT --database %s)",
 			database, shellQuote(database)))
 	}
 	return nil

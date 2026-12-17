@@ -237,7 +237,7 @@ if command -v gh >/dev/null 2>&1; then
 elif [ "${require_attestation}" = "true" ]; then
 	die "--require-attestation: the GitHub CLI (gh) is needed to verify the attestation but is not on PATH"
 else
-	say "note: gh not found; skipping build-provenance check (see README to verify manually)"
+	say "note: gh not found; skipping build-provenance check (see DOCS.md to verify manually)"
 fi
 
 # --- sanity check and install ---------------------------------------------------

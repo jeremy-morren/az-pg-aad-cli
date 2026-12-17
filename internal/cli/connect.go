@@ -176,11 +176,8 @@ func (a *App) execStatements(ctx context.Context, database string, stmts []strin
 		res.Statements = []string{}
 	}
 	if dryRun || len(stmts) == 0 {
-		if dryRun && a.globals.echo && len(stmts) > 0 {
-			fmt.Fprintf(a.Stderr, "-- [%s] --dry-run: not run\n", database)
-			for _, st := range stmts {
-				pg.EchoStatement(a.Stderr, "", st)
-			}
+		if dryRun {
+			a.echoNotRun(database, stmts)
 		}
 		return a.print(res)
 	}
@@ -202,11 +199,24 @@ func (a *App) execStatements(ctx context.Context, database string, stmts []strin
 	return a.print(res)
 }
 
+// echoNotRun writes, for --echo/--echo-file, the statements a --dry-run printed but didn't
+// run.
+func (a *App) echoNotRun(database string, stmts []string) {
+	w := a.echoWriter()
+	if w == nil || len(stmts) == 0 {
+		return
+	}
+	fmt.Fprintf(w, "-- [%s] --dry-run: not run\n", database)
+	for _, st := range stmts {
+		pg.EchoStatement(w, "", st)
+	}
+}
+
 // openDB opens the database described by p, logging every statement with --debug.
 func (a *App) openDB(p *profile.Profile) pg.DB {
 	db := a.OpenDB(connConfig(p))
-	if a.globals.echo {
-		db = pg.NewEcho(db, a.Stderr)
+	if w := a.echoWriter(); w != nil {
+		db = pg.NewEcho(db, w)
 	}
 	if a.globals.debug {
 		db = pg.NewDebug(db, a.Stderr, fmt.Sprintf("%s@%s:%d sslmode=%s", p.User, p.Server, p.Port, p.SSLMode))

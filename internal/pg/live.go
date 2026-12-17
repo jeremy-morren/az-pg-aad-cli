@@ -9,17 +9,25 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // Live is a DB backed by real connections, one per database, opened on first use.
 type Live struct {
 	cfg   ConnConfig
-	conns map[string]*pgx.Conn
+	conns map[string]*liveConn
+}
+
+// liveConn is a connection and the notices the server sent while the last statement ran.
+type liveConn struct {
+	c       *pgx.Conn
+	version int
+	notices []*pgconn.Notice
 }
 
 // NewLive returns a DB that connects lazily using cfg.
 func NewLive(cfg ConnConfig) *Live {
-	return &Live{cfg: cfg, conns: map[string]*pgx.Conn{}}
+	return &Live{cfg: cfg, conns: map[string]*liveConn{}}
 }
 
 // ParseConfig builds the pgx config for database, including the TLS trust settings.
@@ -54,13 +62,15 @@ func (l *Live) ParseConfig(database string) (*pgx.ConnConfig, error) {
 
 // In returns a session for database, connecting if needed.
 func (l *Live) In(ctx context.Context, database string) (Session, error) {
-	if c, ok := l.conns[database]; ok {
-		return liveSession{c}, nil
+	if lc, ok := l.conns[database]; ok {
+		return liveSession{lc}, nil
 	}
 	cc, err := l.ParseConfig(database)
 	if err != nil {
 		return nil, err
 	}
+	lc := &liveConn{}
+	cc.OnNotice = func(_ *pgconn.PgConn, n *pgconn.Notice) { lc.notices = append(lc.notices, n) }
 	c, err := pgx.ConnectConfig(ctx, cc)
 	if err != nil {
 		if e := AsError(err); e != nil {
@@ -76,49 +86,76 @@ func (l *Live) In(ctx context.Context, database string) (Session, error) {
 		}
 		return nil, fmt.Errorf("connect to database %q: %w", database, err)
 	}
-	l.conns[database] = c
-	return liveSession{c}, nil
+	lc.c = c
+	lc.version = ParseServerVersion(c.PgConn().ParameterStatus("server_version"))
+	l.conns[database] = lc
+	return liveSession{lc}, nil
 }
 
 // Close closes every open connection.
 func (l *Live) Close() {
-	for _, c := range l.conns {
-		_ = c.Close(context.Background())
+	for _, lc := range l.conns {
+		_ = lc.c.Close(context.Background())
 	}
 }
 
-type liveSession struct{ c *pgx.Conn }
+type liveSession struct{ lc *liveConn }
+
+func (s liveSession) ServerVersion() int { return s.lc.version }
 
 func (s liveSession) Query(ctx context.Context, sql string, args ...any) (*Rows, error) {
-	return query(ctx, s.c, sql, args...)
+	return query(ctx, s.lc.c, sql, args...)
 }
 
 func (s liveSession) Exec(ctx context.Context, sql string, args ...any) error {
-	_, err := s.c.Exec(ctx, sql, args...)
-	return normalize(err)
+	s.lc.notices = nil
+	_, err := s.lc.c.Exec(ctx, sql, args...)
+	return s.lc.check(ctx, err)
 }
 
 func (s liveSession) Tx(ctx context.Context, fn func(Executor) error) error {
-	tx, err := s.c.Begin(ctx)
+	tx, err := s.lc.c.Begin(ctx)
 	if err != nil {
 		return normalize(err)
 	}
-	if err := fn(liveTx{tx}); err != nil {
+	if err := fn(liveTx{tx, s.lc}); err != nil {
 		_ = tx.Rollback(ctx)
 		return err
 	}
 	return normalize(tx.Commit(ctx))
 }
 
-type liveTx struct{ tx pgx.Tx }
+type liveTx struct {
+	tx pgx.Tx
+	lc *liveConn
+}
 
 func (t liveTx) Query(ctx context.Context, sql string, args ...any) (*Rows, error) {
 	return query(ctx, t.tx, sql, args...)
 }
 
 func (t liveTx) Exec(ctx context.Context, sql string, args ...any) error {
+	t.lc.notices = nil
 	_, err := t.tx.Exec(ctx, sql, args...)
-	return normalize(err)
+	return t.lc.check(ctx, err)
+}
+
+// check reports the WARNINGs the server sent while the statement ran (e.g. "no privileges
+// were granted", when the current user isn't the owner or a member of the owner) to the
+// context's handler (see WithWarnings), which may fail the statement.
+func (lc *liveConn) check(ctx context.Context, err error) error {
+	notices := lc.notices
+	lc.notices = nil
+	if err != nil {
+		return normalize(err)
+	}
+	var ws []*Error
+	for _, n := range notices {
+		if n.SeverityUnlocalized == "WARNING" || (n.SeverityUnlocalized == "" && n.Severity == "WARNING") {
+			ws = append(ws, &Error{Code: n.Code, Message: n.Message, Detail: n.Detail, Hint: n.Hint})
+		}
+	}
+	return ReportWarnings(ctx, lc.version, ws)
 }
 
 type rowsQuerier interface {

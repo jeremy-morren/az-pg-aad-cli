@@ -279,7 +279,7 @@ param(
             throw 'azpgaad: -RequireAttestation: the GitHub CLI (gh) is needed to verify the attestation but is not on PATH'
         }
         else {
-            Write-Status 'note: gh not found; skipping build-provenance check (see README to verify manually)'
+            Write-Status 'note: gh not found; skipping build-provenance check (see DOCS.md to verify manually)'
         }
 
         # --- sanity check and install -----------------------------------------

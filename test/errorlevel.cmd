@@ -1,5 +1,5 @@
 @echo off
-rem Windows cmd / batch exit-code checks for azpgaad (see README: Exit codes).
+rem Windows cmd / batch exit-code checks for azpgaad (see DOCS.md: Exit codes).
 rem
 rem   test\errorlevel.cmd [EXE] [EXPECTED_VERSION]
 rem

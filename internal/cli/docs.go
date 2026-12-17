@@ -48,3 +48,8 @@ so an invalid one changes nothing and fails with a clear error:
   malformed object ID                 SQLSTATE XX000 "Not a valid OID"
   --type doesn't match the object     SQLSTATE XX000 "Incorrect object type provided for
                                       principal. Given object type: …, actual object type: …"`
+
+// docStmtResult describes what commands that change something print (stmtResult).
+const docStmtResult = `Result: dryRun (true: nothing was run), database (where the statements run), statements
+(the SQL in order, run in one transaction) and, with --if-exists, skipped (the inputs left
+out because they don't exist, as "role:<name>", "schema:<name>" or "table:<name>").`

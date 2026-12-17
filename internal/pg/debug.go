@@ -65,6 +65,8 @@ type debugSession struct {
 	s  Session
 }
 
+func (s *debugSession) ServerVersion() int { return s.s.ServerVersion() }
+
 func (s *debugSession) Query(ctx context.Context, sql string, args ...any) (*Rows, error) {
 	return debugQuery(s.d, s.db, s.s, ctx, sql, args)
 }

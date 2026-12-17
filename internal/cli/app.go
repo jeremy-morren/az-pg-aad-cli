@@ -23,7 +23,7 @@ import (
 	"github.com/jeremy-morren/az-pg-aad-cli/internal/profile"
 )
 
-// Exit codes, identical on every OS (see README: Exit codes).
+// Exit codes, identical on every OS (see DOCS.md: Exit codes).
 const (
 	ExitOK          = 0
 	ExitError       = 1
@@ -59,6 +59,8 @@ type App struct {
 	db      pg.DB
 	prof    *profile.Profile
 	stdin   *bufio.Reader
+	// echoFile is the open --echo-file, closed at the end of the run.
+	echoFile *os.File
 }
 
 type globalFlags struct {
@@ -67,6 +69,11 @@ type globalFlags struct {
 	query     string
 	debug     bool
 	echo      bool
+	echoFile  string
+	// warningsAsErrors fails the command on any warning; errorsOnly prints no warnings or
+	// status lines.
+	warningsAsErrors bool
+	errorsOnly       bool
 }
 
 // New returns an App wired to the real process environment.
@@ -150,6 +157,10 @@ func (a *App) Run(args []string) (code int) {
 			a.db.Close()
 			a.db = nil
 		}
+		if a.echoFile != nil {
+			_ = a.echoFile.Close()
+			a.echoFile = nil
+		}
 	}()
 
 	root := a.rootCommand()
@@ -157,7 +168,7 @@ func (a *App) Run(args []string) (code int) {
 	root.SetIn(a.Stdin)
 	root.SetOut(a.Stdout)
 	root.SetErr(a.Stderr)
-	err := root.ExecuteContext(context.Background())
+	err := root.ExecuteContext(pg.WithWarnings(context.Background(), a.serverWarning))
 	if err == nil {
 		return ExitOK
 	}
@@ -176,10 +187,51 @@ func (a *App) Run(args []string) (code int) {
 	return ExitError
 }
 
-func (a *App) warn(msg string) { fmt.Fprintln(a.Stderr, "azpgaad: warning:", msg) }
+// echoWriter is where --echo and --echo-file write the SQL that changes something, or nil
+// when neither is given.
+func (a *App) echoWriter() io.Writer {
+	switch {
+	case a.globals.echo && a.echoFile != nil:
+		return io.MultiWriter(a.Stderr, a.echoFile)
+	case a.echoFile != nil:
+		return a.echoFile
+	case a.globals.echo:
+		return a.Stderr
+	}
+	return nil
+}
+
+// warn reports a warning on stderr (not with --errors-only). With --warnings-as-errors it
+// returns an error instead, which the caller returns before changing anything.
+func (a *App) warn(msg string) error {
+	if a.globals.warningsAsErrors {
+		return fmt.Errorf("%s (--warnings-as-errors)", msg)
+	}
+	if !a.globals.errorsOnly {
+		fmt.Fprintln(a.Stderr, "azpgaad: warning:", msg)
+	}
+	return nil
+}
 
 // info writes a status line to stderr, keeping stdout for the result.
-func (a *App) info(msg string) { fmt.Fprintln(a.Stderr, "azpgaad:", msg) }
+func (a *App) info(msg string) {
+	if !a.globals.errorsOnly {
+		fmt.Fprintln(a.Stderr, "azpgaad:", msg)
+	}
+}
+
+// serverWarning handles a WARNING from the server (see pg.WithWarnings): reported, with a
+// hint for the server's version, or (--warnings-as-errors) failing the statement.
+func (a *App) serverWarning(serverVersion int, w *pg.Error) error {
+	msg := "server: " + w.Message + " (SQLSTATE " + w.Code + ")"
+	if w.Detail != "" {
+		msg += "\nDETAIL: " + w.Detail
+	}
+	if hint := warningHint(serverVersion, w); hint != "" {
+		msg += "\nHINT: " + hint
+	}
+	return a.warn(msg)
+}
 
 func (a *App) rootCommand() *cobra.Command {
 	root := &cobra.Command{
@@ -209,11 +261,21 @@ Switches accept --switch, --switch=true|false and --switch:true|false.`,
 	pf.StringVar(&a.globals.query, "query", "", "JMESPath query applied to the JSON result (same as az --query)")
 	pf.BoolVar(&a.globals.debug, "debug", false, "show every SQL statement and its parameter values on stderr")
 	pf.BoolVar(&a.globals.echo, "echo", false, "write each statement that changes something to stderr as SQL as it runs (BEGIN/COMMIT included; --dry-run statements are marked)")
+	pf.StringVar(&a.globals.echoFile, "echo-file", "", "like --echo, but append the SQL to this file (with --echo as well: to both)")
+	pf.BoolVar(&a.globals.warningsAsErrors, "warnings-as-errors", false, "fail on any warning (from the server or azpgaad) before it can leave a change half done: the transaction is rolled back")
+	pf.BoolVar(&a.globals.errorsOnly, "errors-only", false, "print no warnings or status lines on stderr, only errors (--echo output and prompts still appear)")
 	root.PersistentPreRunE = func(cmd *cobra.Command, _ []string) error {
 		switch a.globals.output {
 		case "tsv", "json", "jsonc":
 		default:
 			return usageErrorf("--output must be tsv, json or jsonc, not %q", a.globals.output)
+		}
+		if a.globals.echoFile != "" {
+			f, err := os.OpenFile(a.globals.echoFile, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o644)
+			if err != nil {
+				return usageErrorf("--echo-file: %v", err)
+			}
+			a.echoFile = f
 		}
 		return nil
 	}
@@ -232,6 +294,7 @@ Switches accept --switch, --switch=true|false and --switch:true|false.`,
 		a.principalCommand(),
 		a.roleCommand(),
 		a.applyCommand(),
+		a.reportCommand(),
 		a.privilegesCommand(),
 		a.ownerCommand(),
 	)

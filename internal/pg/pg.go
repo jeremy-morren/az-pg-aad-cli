@@ -36,6 +36,8 @@ type Session interface {
 	Executor
 	// Tx runs fn in a transaction: committed if fn returns nil, rolled back otherwise.
 	Tx(ctx context.Context, fn func(Executor) error) error
+	// ServerVersion is the server's version as server_version_num (160004), 0 if unknown.
+	ServerVersion() int
 }
 
 // DB hands out sessions per database. Roles are cluster-wide, but pgaadauth lives in

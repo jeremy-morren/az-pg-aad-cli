@@ -99,27 +99,34 @@ func TestListFlagsAndDryRun(t *testing.T) {
 	os.WriteFile(namesFile, []byte(`["a","b","a"]`), 0o600)
 
 	cases := []struct {
-		name  string
-		stdin string
-		args  []string
-		want  string
+		name    string
+		stdin   string
+		args    []string
+		want    string
+		dbOwner string // db grant/revoke look up the database's owner
 	}{
 		{"singular is literal", "", []string{"role", "grant", "--name", `[odd"name`, "--role", "r"},
-			`GRANT "r" TO "[odd""name"`},
+			`GRANT "r" TO "[odd""name"`, ""},
 		{"plural JSON, deduped", "", []string{"role", "grant", "--names", `["a","b","a"]`, "--roles", `["r1","r2"]`},
-			`GRANT "r1", "r2" TO "a", "b"`},
+			`GRANT "r1", "r2" TO "a", "b"`, ""},
 		{"@file", "", []string{"role", "revoke", "--names", "@" + namesFile, "--role", "r"},
-			`REVOKE "r" FROM "a", "b"`},
+			`REVOKE "r" FROM "a", "b"`, ""},
 		{"@- stdin", `["x"]`, []string{"role", "grant", "--names", "@-", "--role", "r"},
-			`GRANT "r" TO "x"`},
+			`GRANT "r" TO "x"`, ""},
 		{"privileges normalised", "", []string{"db", "grant", "--name", "a", "--privileges", `["temp","Connect","TEMPORARY"]`, "--database", "my db"},
-			`GRANT TEMPORARY, CONNECT ON DATABASE "my db" TO "a"`},
+			`GRANT TEMPORARY, CONNECT ON DATABASE "my db" TO "a"`, "me"},
 		{"drop if exists", "", []string{"role", "drop", "--names", `["x","y"]`, "--if-exists"},
-			`DROP ROLE IF EXISTS "x", "y"`},
+			`DROP ROLE IF EXISTS "x", "y"`, ""},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			code, stdout, stderr := run(t, "", c.stdin, append(c.args, "--dry-run", "--output", "json")...)
+			var code int
+			var stdout, stderr string
+			if c.dbOwner == "" {
+				code, stdout, stderr = run(t, "", c.stdin, append(c.args, "--dry-run", "--output", "json")...)
+			} else {
+				code, stdout, stderr = runReplay(t, dbOwnerReplay("my db", c.dbOwner), append(c.args, "--dry-run", "--output", "json")...)
+			}
 			if code != ExitOK {
 				t.Fatalf("exit %d: %s", code, stderr)
 			}
@@ -546,5 +553,32 @@ func TestPgPasswordSources(t *testing.T) {
 				t.Fatalf("got %q %v, want %q", got, err, c.want)
 			}
 		})
+	}
+}
+
+// runReplay runs args against a replayed database.
+func runReplay(t *testing.T, entries []recorder.Entry, args ...string) (code int, stdout, stderr string) {
+	t.Helper()
+	tf := writeProfile(t, &profile.Profile{Auth: profile.Auth{Method: "pg", Password: "pw"}})
+	var out, errb bytes.Buffer
+	a := testApp(&out, &errb, tf)
+	replay := recorder.NewReplay(entries)
+	a.OpenDB = func(pg.ConnConfig) pg.DB { return replay }
+	code = a.Run(args)
+	if replay.Mismatch != nil {
+		t.Fatal(replay.Mismatch)
+	}
+	return code, out.String(), errb.String()
+}
+
+// dbOwnerReplay is what db grant/revoke read: the database's owner, which the logged-in
+// user can act as.
+func dbOwnerReplay(database, owner string) []recorder.Entry {
+	return []recorder.Entry{
+		{DB: "postgres", Op: "connect"},
+		{DB: "postgres", Op: "query", SQL: sqlDatabases,
+			Result: json.RawMessage(`{"columns":["name","owner"],"rows":[["` + database + `","` + owner + `"]]}`)},
+		{DB: "postgres", Op: "query", SQL: sqlMembership, Args: json.RawMessage(`[["` + owner + `"]]`),
+			Result: json.RawMessage(`{"columns":["role","member"],"rows":[["` + owner + `",true]]}`)},
 	}
 }
