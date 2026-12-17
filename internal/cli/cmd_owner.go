@@ -3,7 +3,6 @@ package cli
 import (
 	"context"
 	"fmt"
-	"sort"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -96,21 +95,19 @@ func alterStatement(o ownedObject, to string) string {
 }
 
 // reassignPlan returns the objects to give to `to` (everything not owned by it or by an
-// azure* role) and, sorted, the roles whose membership that needs: their owners and `to`.
+// azure* role) and the roles whose membership that needs: `to`, then the owners in the
+// order the server listed their objects. (Not sorted: names that recordings replace with
+// placeholders would sort differently on replay.)
 func reassignPlan(objs []ownedObject, to string) (todo []ownedObject, roles []string) {
-	owners := map[string]bool{to: true}
+	roles = []string{to}
 	for _, o := range objs {
 		if o.Owner == to || strings.HasPrefix(o.Owner, "azure") {
 			continue
 		}
 		todo = append(todo, o)
-		owners[o.Owner] = true
+		roles = append(roles, o.Owner)
 	}
-	for r := range owners {
-		roles = append(roles, r)
-	}
-	sort.Strings(roles)
-	return todo, roles
+	return todo, dedupe(roles)
 }
 
 func (a *App) ownerReassignCommand() *cobra.Command {

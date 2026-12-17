@@ -344,7 +344,6 @@ func (a *App) assemblePhases(ctx context.Context, spec *applySpec, st *applyStat
 				check = append(check, r)
 			}
 		}
-		sort.Strings(check)
 		var temp []string
 		if len(check) > 0 {
 			s, err := a.session(ctx, p.database)
@@ -507,7 +506,8 @@ func parseApplySpec(raw []byte) (*applySpec, error) {
 			}
 		}
 		p.Roles = dedupe(p.Roles)
-		for db, acc := range p.Databases {
+		for _, db := range sortedKeys(p.Databases) {
+			acc := p.Databases[db]
 			if db == "" {
 				return nil, usageErrorf("--spec: principal %q: empty database name", p.Name)
 			}
@@ -516,7 +516,8 @@ func parseApplySpec(raw []byte) (*applySpec, error) {
 			}
 		}
 	}
-	for db, d := range spec.Databases {
+	for _, db := range sortedKeys(spec.Databases) {
+		d := spec.Databases[db]
 		if db == "" {
 			return nil, usageErrorf("--spec: databases: empty database name")
 		}
@@ -539,7 +540,8 @@ func normalizeDBAccess(where string, acc *specDBAccess) error {
 		norm = allDBPrivileges
 	}
 	acc.Privileges = norm
-	for s, privs := range acc.Schemas {
+	for _, s := range sortedKeys(acc.Schemas) {
+		privs := acc.Schemas[s]
 		if s == "" {
 			return usageErrorf("--%s: schemas: empty schema name", where)
 		}
@@ -987,7 +989,13 @@ func (k defaultKey) describe() string {
 // revokes. memberOf are the roles whose membership the statements need.
 func planDatabase(spec *applySpec, db string, dst *dbState, prune bool, unlisted []string) (changes []applyChange, memberOf []string, err error) {
 	var reassign, grant, remove []applyChange
-	need := map[string]bool{}
+	// need keeps first-appearance order (see reassignPlan on why not sorted).
+	var need []string
+	addNeed := func(r string) {
+		if r != "" {
+			need = append(need, r)
+		}
+	}
 	schemaOwner := map[string]string{}
 	var allSchemas []string
 	for _, s := range dst.schemas {
@@ -1008,7 +1016,7 @@ func planDatabase(spec *applySpec, db string, dst *dbState, prune bool, unlisted
 		}
 		return owner
 	}
-	needSchema := func(s string) { need[ownerAtRun(schemaOwner[s])] = true }
+	needSchema := func(s string) { addNeed(ownerAtRun(schemaOwner[s])) }
 
 	if newOwner != "" {
 		todo, roles := reassignPlan(dst.objects, newOwner)
@@ -1024,7 +1032,7 @@ func planDatabase(spec *applySpec, db string, dst *dbState, prune bool, unlisted
 		}
 		if len(todo) > 0 {
 			for _, r := range roles {
-				need[r] = true
+				addNeed(r)
 			}
 		}
 	}
@@ -1103,7 +1111,7 @@ func planDatabase(spec *applySpec, db string, dst *dbState, prune bool, unlisted
 				if add := minus(want[k], cur[k]); len(add) > 0 {
 					grant = append(grant, stmtChange("+", p, "default "+strings.Join(add, ", ")+" on "+k.describe(),
 						fmt.Sprintf("%s GRANT %s ON %s TO %s", k.clause(), strings.Join(add, ", "), strings.ToUpper(k.on), pg.Ident(p))))
-					need[k.owner] = true
+					addNeed(k.owner)
 				}
 			}
 			if prune {
@@ -1111,7 +1119,7 @@ func planDatabase(spec *applySpec, db string, dst *dbState, prune bool, unlisted
 					if extra := minus(cur[k], want[k]); len(extra) > 0 {
 						remove = append(remove, stmtChange("-", p, "default "+strings.Join(extra, ", ")+" on "+k.describe(),
 							fmt.Sprintf("%s REVOKE %s ON %s FROM %s", k.clause(), strings.Join(extra, ", "), strings.ToUpper(k.on), pg.Ident(p))))
-						need[k.owner] = true
+						addNeed(k.owner)
 					}
 				}
 			}
@@ -1139,7 +1147,7 @@ func planDatabase(spec *applySpec, db string, dst *dbState, prune bool, unlisted
 					fmt.Sprintf("REVOKE ALL ON ALL %s IN SCHEMA %s FROM %s", strings.ToUpper(g.Kind), pg.Ident(g.Schema), pg.Ident(r))))
 				for _, o := range dst.objects {
 					if o.Schema != nil && *o.Schema == g.Schema && o.Type != "schema" {
-						need[ownerAtRun(o.Owner)] = true
+						addNeed(ownerAtRun(o.Owner))
 					}
 				}
 			}
@@ -1149,18 +1157,17 @@ func planDatabase(spec *applySpec, db string, dst *dbState, prune bool, unlisted
 				case e.Grantee == r:
 					add(stmtChange("-", r, "default privileges on "+k.describe(),
 						fmt.Sprintf("%s REVOKE ALL ON %s FROM %s", k.clause(), strings.ToUpper(k.on), pg.Grantee(r))))
-					need[e.Owner] = true
+					addNeed(e.Owner)
 				case e.Owner == r:
 					add(stmtChange("-", r, "its default privileges on "+k.describe()+" for "+e.Grantee,
 						fmt.Sprintf("%s REVOKE ALL ON %s FROM %s", k.clause(), strings.ToUpper(k.on), pg.Grantee(e.Grantee))))
-					need[r] = true
+					addNeed(r)
 				}
 			}
 		}
 	}
 
-	delete(need, "")
-	return append(append(reassign, grant...), remove...), sortedKeys(need), nil
+	return append(append(reassign, grant...), remove...), dedupe(need), nil
 }
 
 func deref(s *string) string {

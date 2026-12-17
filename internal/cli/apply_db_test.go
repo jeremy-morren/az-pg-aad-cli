@@ -112,7 +112,7 @@ func TestPlanDatabase(t *testing.T) {
 	if got != want {
 		t.Fatalf("no prune:\n%s\nwant:\n%s", got, want)
 	}
-	if strings.Join(need, ",") != "admin,mig,pg_database_owner" {
+	if strings.Join(need, ",") != "mig,admin,pg_database_owner" { // first appearance, not sorted
 		t.Fatalf("need %v", need)
 	}
 
@@ -231,5 +231,21 @@ func TestReport(t *testing.T) {
 	code, out, errs := runReplay(t, entries, "report", "--output", "jsonc", "--query", "{major: server.major, principals: principals[].name, roles: roles[].roleName}")
 	if want := `{"major":16,"principals":["app"],"roles":["app"]}` + "\n"; code != ExitOK || out != want {
 		t.Fatalf("exit %d out %q err %s", code, out, errs)
+	}
+}
+
+// Role names that come from the server keep the server's order: recordings replace emails
+// with placeholders, which would sort differently on replay than the real names did.
+func TestServerRoleOrderIsKept(t *testing.T) {
+	str := func(s string) *string { return &s }
+	objs := []ownedObject{
+		{Type: "database", Name: "d", Owner: "zoe@example.com"},
+		{Type: "schema", Schema: str("s"), Name: "s", Owner: "al@example.com"},
+		{Type: "table", Schema: str("s"), Name: "t", Owner: "zoe@example.com"},
+		{Type: "table", Schema: str("s"), Name: "u", Owner: "azure_pg_admin"},
+	}
+	todo, roles := reassignPlan(objs, "mig")
+	if len(todo) != 3 || strings.Join(roles, ",") != "mig,zoe@example.com,al@example.com" {
+		t.Fatalf("todo %d roles %v", len(todo), roles)
 	}
 }

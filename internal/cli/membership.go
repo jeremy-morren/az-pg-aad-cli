@@ -3,7 +3,6 @@ package cli
 import (
 	"context"
 	"fmt"
-	"sort"
 	"strings"
 
 	"github.com/jeremy-morren/az-pg-aad-cli/internal/pg"
@@ -95,6 +94,7 @@ func withTempMemberships(temp, stmts []string) []string {
 }
 
 // ownerMemberships returns the temporary memberships needed to grant or revoke on objects
+// (in the order given, which comes from the server: see reassignPlan on why not sorted)
 // in database owned by owners. pg_database_owner (the owner of schema public since
 // PostgreSQL 15) stands for the database's owner.
 func (a *App) ownerMemberships(ctx context.Context, database string, owners []string) ([]string, error) {
@@ -116,8 +116,7 @@ func (a *App) ownerMemberships(ctx context.Context, database string, owners []st
 		}
 		roles = append(roles, o)
 	}
-	sort.Strings(roles)
-	return tempMemberships(ctx, s, roles, nil)
+	return tempMemberships(ctx, s, dedupe(roles), nil)
 }
 
 // databaseOwner returns the owner of database ("" if there is no such database).
